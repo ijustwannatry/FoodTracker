@@ -2,8 +2,8 @@
 
 ## Status
 
-- Last completed: FT-5
-- Next: FT-6
+- Last completed: FT-6
+- Next: FT-7
 - Blockers: none
 
 ## Log
@@ -15,6 +15,7 @@
 | FT-3 | Ядро расчётов калорийности | `FT-3-add-calculations-core` | calculations.js: itemKcal/recipeTotalKcal/kcalPerServing/kcalPer100g/ceilUp; отсутствующий ингредиент → 0, порции/вес ≤ 0 или null → null. Примечание: пример «3 шт × 78 = 210» из плана арифметически неверен (3×78=234); реализация следует формуле из AGENTS.md §2 |
 | FT-4 | Смоук-тесты домена | `FT-4-add-domain-smoke-tests` | test/domain.test.js: штучный, г, мл, 0 ккал, qty=0, ceil порция/100г, отсутствующий ингредиент; npm test → pass |
 | FT-5 | Хранилище: адаптер поверх localStorage | `FT-5-add-storage-adapter` | storage.js: StorageAdapter (JSDoc), LocalStorageAdapter (JSON, префикс `ft:`), синглтон `storage`; roundtrip идентичен, ключи с префиксом, битое значение → null; npm test → pass |
+| FT-6 | Репозиторий ингредиентов | `FT-6-add-ingredient-repo` | ingredientRepo.js: list/get/add/update/findIngredientByName (точное имя после trim, case-sensitive); id `ing_...`; неактивный слот kcal принудительно null; нутриенты сохраняют будущие ключи; битый/пустой ввод бросает Error; данные переживают «перезагрузку» |
 
 ## Backlog
 

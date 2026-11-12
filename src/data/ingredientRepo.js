@@ -1,0 +1,156 @@
+// CRUD repository for the ingredient catalog. Entity shape strictly follows
+// AGENTS.md §2 (Ingredient). Backed by the storage adapter; no DOM, no ui imports.
+
+import { storage } from "./storage.js";
+import { isValidKcal, isValidNutrient } from "../domain/validation.js";
+
+const STORAGE_KEY = "ingredients";
+
+/**
+ * @typedef {Object} Ingredient
+ * @property {string} id - format `ing_<random>`
+ * @property {string} name
+ * @property {"perPiece"|"per100g"} unitMode
+ * @property {number|null} kcalPerPiece - used only when unitMode === "perPiece", else null
+ * @property {number|null} kcalPer100g - used only when unitMode === "per100g", else null (also per 100 ml)
+ * @property {{protein: number|null, fat: number|null, carbs: number|null}|null} nutrients - display-only in v1; open for future keys
+ */
+
+/** Generate a unique ingredient id with the `ing_` prefix. */
+function generateIngredientId() {
+  const rand =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().replace(/-/g, "")
+      : Math.random().toString(36).slice(2, 10);
+  return `ing_${rand}`;
+}
+
+/** @returns {Ingredient[]} all stored ingredients (empty array when absent/corrupt) */
+function loadAll() {
+  const list = storage.load(STORAGE_KEY);
+  return Array.isArray(list) ? list : [];
+}
+
+/** @param {Ingredient[]} list persist the full ingredient list */
+function saveAll(list) {
+  storage.save(STORAGE_KEY, list);
+}
+
+/** Throw unless unitMode is one of the two known modes. */
+function assertValidUnitMode(unitMode) {
+  if (unitMode !== "perPiece" && unitMode !== "per100g") {
+    throw new Error(`ingredient: unknown unitMode "${unitMode}"`);
+  }
+}
+
+/**
+ * Validate kcal for the active mode; the inactive slot is always forced to null.
+ * @returns {[number|null, number|null]} [kcalPerPiece, kcalPer100g]
+ */
+function normalizeKcal(unitMode, kcalPerPiece, kcalPer100g) {
+  if (unitMode === "perPiece") {
+    if (!isValidKcal(kcalPerPiece)) throw new Error("ingredient: kcalPerPiece must be a number >= 0");
+    return [kcalPerPiece, null];
+  }
+  if (!isValidKcal(kcalPer100g)) throw new Error("ingredient: kcalPer100g must be a number >= 0 (water may be 0)");
+  return [null, kcalPer100g];
+}
+
+/** Normalize nutrients to null or an object whose values are numbers >= 0 / null; unknown keys are preserved. */
+function normalizeNutrients(nutrients) {
+  if (nutrients === undefined || nutrients === null) return null;
+  if (typeof nutrients !== "object" || Array.isArray(nutrients)) {
+    throw new Error("ingredient: nutrients must be an object or null");
+  }
+  const result = {};
+  for (const [key, value] of Object.entries(nutrients)) {
+    if (!isValidNutrient(value)) {
+      throw new Error(`ingredient: nutrient "${key}" must be a number >= 0 or null`);
+    }
+    result[key] = value === undefined ? null : value;
+  }
+  return result;
+}
+
+/**
+ * List all ingredients in storage order.
+ * @returns {Ingredient[]}
+ */
+export function listIngredients() {
+  return loadAll();
+}
+
+/**
+ * Fetch one ingredient by id.
+ * @param {string} id
+ * @returns {Ingredient|null} null when not found
+ */
+export function getIngredient(id) {
+  return loadAll().find((item) => item.id === id) ?? null;
+}
+
+/**
+ * Create an ingredient and persist it. The returned entity carries the generated id.
+ * Throws on invalid input (empty name, unknown unitMode, missing/negative kcal for the active mode).
+ * @param {{name: string, unitMode: "perPiece"|"per100g", kcalPerPiece?: number|null, kcalPer100g?: number|null, nutrients?: object|null}} data
+ * @returns {Ingredient}
+ */
+export function addIngredient(data) {
+  if (!data || typeof data !== "object") throw new Error("ingredient: data is required");
+
+  const name = (typeof data.name === "string" ? data.name : "").trim();
+  if (name === "") throw new Error("ingredient: name must be a non-empty string");
+
+  assertValidUnitMode(data.unitMode);
+  const [kcalPerPiece, kcalPer100g] = normalizeKcal(data.unitMode, data.kcalPerPiece, data.kcalPer100g);
+  const nutrients = normalizeNutrients(data.nutrients);
+
+  const ingredient = { id: generateIngredientId(), name, unitMode: data.unitMode, kcalPerPiece, kcalPer100g, nutrients };
+  const list = loadAll();
+  list.push(ingredient);
+  saveAll(list);
+  return ingredient;
+}
+
+/**
+ * Update an existing ingredient. Only known fields are applied; the kcal slot of
+ * the inactive mode is forced to null after merging.
+ * @param {string} id
+ * @param {{name?: string, unitMode?: "perPiece"|"per100g", kcalPerPiece?: number|null, kcalPer100g?: number|null, nutrients?: object|null}} patch
+ * @returns {Ingredient|null} updated entity, or null when the id is not found; throws on invalid values
+ */
+export function updateIngredient(id, patch = {}) {
+  const list = loadAll();
+  const index = list.findIndex((item) => item.id === id);
+  if (index === -1) return null;
+
+  const current = list[index];
+
+  const name = "name" in patch ? (typeof patch.name === "string" ? patch.name.trim() : "") : current.name;
+  if (name === "") throw new Error("ingredient: name must be a non-empty string");
+
+  const unitMode = "unitMode" in patch ? patch.unitMode : current.unitMode;
+  assertValidUnitMode(unitMode);
+
+  const kcalPerPieceIn = "kcalPerPiece" in patch ? patch.kcalPerPiece : current.kcalPerPiece;
+  const kcalPer100gIn = "kcalPer100g" in patch ? patch.kcalPer100g : current.kcalPer100g;
+  const [kcalPerPiece, kcalPer100g] = normalizeKcal(unitMode, kcalPerPieceIn, kcalPer100gIn);
+
+  const nutrients = "nutrients" in patch ? normalizeNutrients(patch.nutrients) : current.nutrients;
+
+  const updated = { ...current, name, unitMode, kcalPerPiece, kcalPer100g, nutrients };
+  list[index] = updated;
+  saveAll(list);
+  return updated;
+}
+
+/**
+ * Find an ingredient by exact name equality after trim (case-sensitive).
+ * @param {string} name
+ * @returns {Ingredient|null} null when no match or the name is empty
+ */
+export function findIngredientByName(name) {
+  const target = typeof name === "string" ? name.trim() : "";
+  if (target === "") return null;
+  return loadAll().find((item) => item.name.trim() === target) ?? null;
+}
