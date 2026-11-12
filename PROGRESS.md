@@ -2,8 +2,8 @@
 
 ## Status
 
-- Last completed: FT-10
-- Next: FT-11
+- Last completed: FT-11
+- Next: FT-12
 - Blockers: none
 
 ## Log
@@ -20,8 +20,10 @@
 | FT-8 | Сид тестовых ингредиентов | `FT-8-add-seed-ingredients` | seed.js: SEED_INGREDIENTS (6 шт.: вода 0 ккал/100г, яйцо куриное на штуку с БЖУ, молоко, мука, масло, рис), `seedIfEmpty()` идемпотентен; main.js вызывает сид при старте; смоук: первый запуск создаёт 6, второй — без дублей; npm test → pass |
 | FT-9 | UI-каркас: роутер, DOM-хелперы, базовые стили | `FT-9-add-ui-router-scaffold` | router.js (7 маршрутов + notFound), dom.js (el/clear/render), styles.css; main.js — заглушки экранов; npm build → ok |
 | FT-10 | Экран компактного списка рецептов | `FT-10-add-recipe-list-screen` | recipeList.js: имя + ккал через `recipeTotalKcal` при отрисовке, «Открыть»/«Изменить», «Новый рецепт» → #/recipe/new, «Импорт из JSON» → #/import, пустое состояние с CTA; main.js подключён; стили строк/пустого состояния; npm test/build → ok |
+| FT-11 | Экран справочника ингредиентов | `FT-11-add-ingredient-catalog-screen` | ingredientCatalog.js (черновик упавшей сессии завершён): общая форма createIngredientForm (переиспользуется в FT-12), список + добавление + инлайн-редактирование, клик по строке → #/ingredient/{id}; main.js подключён; стили формы. Исправлен рендер списка: строки теперь плоским `...spread` (черновик возвращал вложенный массив `.map()`, который `render` не расплющивал — при наличии ингредиентов список показывал «[object HTMLDivElement]»; аналогичный баг есть в FT-10, см. Backlog). Примечание: ~190 строк — превышение лимита 150 (§6) явльно одобрено пользователем одним коммитом |
 
 ## Backlog
 
+- BUG FT-10 (`recipeList.js:58`): при наличии рецептов строки списка рендерятся как текст «[object HTMLDivElement]» — `recipes.map(...)` возвращает вложенный массив, а `render`/`appendChildren` его не расплющивают (router лишь spread'ит верхний уровень). Исправить плоским `...spread`, как сделано в FT-11 (`ingredientCatalog.js`)
 - Массовый экспорт всех рецептов одним JSON-файлом
 - Расчёт БЖУ блюда по нутриентам ингредиентов (данные уже в схеме)

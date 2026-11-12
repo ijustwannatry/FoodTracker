@@ -32,3 +32,10 @@ a { color: #2f6fed; }
 .recipe-row-info { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .recipe-name { font-weight: 600; overflow-wrap: anywhere; }
 .empty-state { padding: 16px; background: #fff; border: 1px dashed #cdd5de; border-radius: 8px; text-align: center; margin-bottom: 16px; }
+
+/* FT-11: ingredient catalog form */
+.ing-form { max-width: 420px; background: #fff; border: 1px solid #cdd5de; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.form-field { display: block; margin-bottom: 10px; }
+.form-row { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
+.form-row input[type="radio"] { width: auto; padding: 0; border: none; background: transparent; }
+.form-error { color: #b3261e; font-size: 0.9rem; min-height: 1.5em; margin: 8px 0; }

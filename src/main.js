@@ -3,6 +3,7 @@ import { seedIfEmpty } from "./data/seed.js";
 import { el } from "./ui/dom.js";
 import { startRouter } from "./ui/router.js";
 import { renderRecipeScreen } from "./ui/recipeList.js";
+import { renderIngredientCatalog } from "./ui/ingredientCatalog.js";
 
 seedIfEmpty();
 
@@ -15,7 +16,7 @@ function placeholder(title) {
 
 const screens = {
   recipes: () => renderRecipeScreen(),
-  ingredients: placeholder("Справочник ингредиентов"),
+  ingredients: () => renderIngredientCatalog(),
   ingredientDetail: (params) => [el("h1", "", `Ингредиент ${params.id}`), el("p", "muted", "Экран появится в следующих задачах.")],
   recipeNew: placeholder("Новый рецепт"),
   recipeView: (params) => [el("h1", "", `Рецепт ${params.id}`), el("p", "muted", "Экран появится в следующих задачах.")],

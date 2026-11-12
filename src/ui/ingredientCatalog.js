@@ -1,0 +1,179 @@
+// Ingredient catalog screen: list + add/edit form. The form builder is a shared
+// function also used by FT-12 (detail card). Row click opens #/ingredient/{id}.
+
+import { el, render } from "./dom.js";
+import { listIngredients, getIngredient, addIngredient, updateIngredient } from "../data/ingredientRepo.js";
+import { isValidKcal, isValidNutrient } from "../domain/validation.js";
+
+const NUTRIENT_FIELDS = [
+  ["protein", "Белки"],
+  ["fat", "Жиры"],
+  ["carbs", "Углеводы"],
+];
+
+/** Navigate to a hash route. @param {string} hash e.g. "#/ingredients" */
+function navigate(hash) { window.location.hash = hash; }
+
+/** kcal caption for a unit mode. @param {"perPiece"|"per100g"} mode */
+function kcalHint(mode) { return mode === "perPiece" ? "ккал за штуку" : "ккал на 100 г (мл)"; }
+
+/** Parse the kcal input: number >= 0, NaN when empty/invalid. @param {string} value */
+function parseKcal(value) {
+  const text = String(value).trim();
+  if (text === "") return NaN;
+  const num = Number(text);
+  return isValidKcal(num) ? num : NaN;
+}
+
+/** Parse an optional nutrient input: empty → null, number >= 0 otherwise, NaN when invalid. @param {string} value */
+function parseNutrient(value) {
+  const text = String(value).trim();
+  if (text === "") return null;
+  const num = Number(text);
+  return isValidNutrient(num) ? num : NaN;
+}
+
+/** Show an inline form error. @param {HTMLElement} node @param {string} message */
+function showFormError(node, message) {
+  node.textContent = message;
+  node.classList.add("visible");
+}
+
+/** Radio input of the unitMode group. @param {"perPiece"|"per100g"} value @param {boolean} checked */
+function modeRadio(value, checked) {
+  const node = el("input");
+  node.type = "radio"; node.name = "unitMode"; node.value = value; node.checked = checked;
+  return node;
+}
+
+/** Labeled form field. @param {Node|string} caption @param {HTMLElement} input */
+function field(caption, input) {
+  return el("label", "form-field", caption, input);
+}
+
+/**
+ * Build the ingredient add/edit form (shared with FT-12 detail card).
+ * @param {{name?: string, unitMode?: "perPiece"|"per100g", kcalPerPiece?: number|null, kcalPer100g?: number|null, nutrients?: object|null}} initial values; {} for add mode
+ * @param {(data: {name: string, unitMode: "perPiece"|"per100g", kcalPerPiece: number|null, kcalPer100g: number|null, nutrients: object|null}) => void} onSubmit called with parsed validated data
+ * @param {string} [submitLabel] submit button text (default «Сохранить»)
+ * @returns {HTMLElement} the form node
+ */
+export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Сохранить") {
+  const unitMode = initial.unitMode === "perPiece" ? "perPiece" : "per100g";
+  const kcalInitial = unitMode === "perPiece" ? (initial.kcalPerPiece ?? "") : (initial.kcalPer100g ?? "");
+
+  const nameInput = el("input");
+  nameInput.value = initial.name ?? "";
+  const pieceRadio = modeRadio("perPiece", unitMode === "perPiece");
+  const weightRadio = modeRadio("per100g", unitMode !== "perPiece");
+
+  const kcalCaption = el("span", "", `Калорийность — ${kcalHint(unitMode)}`);
+  const kcalInput = el("input");
+  kcalInput.type = "number"; kcalInput.min = "0"; kcalInput.step = "any";
+  kcalInput.value = String(kcalInitial);
+  for (const radio of [pieceRadio, weightRadio]) {
+    radio.addEventListener("change", () => {
+      kcalCaption.textContent = `Калорийность — ${kcalHint(pieceRadio.checked ? "perPiece" : "per100g")}`;
+    });
+  }
+
+  const nutrientInputs = {};
+  for (const [key] of NUTRIENT_FIELDS) {
+    const input = el("input");
+    input.type = "number"; input.min = "0"; input.step = "any";
+    const value = initial.nutrients ? initial.nutrients[key] : null;
+    input.value = value == null ? "" : String(value);
+    nutrientInputs[key] = input;
+  }
+
+  const errorEl = el("p", "form-error");
+  const submitBtn = el("button", "", submitLabel);
+  submitBtn.type = "submit";
+
+  const form = el(
+    "form",
+    "ing-form",
+    field("Название", nameInput),
+    el("div", "form-row", el("label", "", pieceRadio, "за штуку"), el("label", "", weightRadio, "на 100 г/мл")),
+    field(kcalCaption, kcalInput),
+    ...NUTRIENT_FIELDS.map(([key, label]) => field(`${label}, г`, nutrientInputs[key])),
+    errorEl,
+    submitBtn,
+  );
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const name = nameInput.value.trim();
+    if (name === "") return showFormError(errorEl, "Укажите название ингредиента.");
+
+    const activeMode = pieceRadio.checked ? "perPiece" : "per100g";
+    const kcal = parseKcal(kcalInput.value);
+    if (!isValidKcal(kcal)) return showFormError(errorEl, "Калорийность: число >= 0 (ноль допустим).");
+
+    const nutrients = {};
+    for (const [key] of NUTRIENT_FIELDS) {
+      const value = parseNutrient(nutrientInputs[key].value);
+      if (Number.isNaN(value)) return showFormError(errorEl, "Белки/жиры/углеводы: числа >= 0 или пустые поля.");
+      nutrients[key] = value;
+    }
+
+    onSubmit({
+      name,
+      unitMode: activeMode,
+      kcalPerPiece: activeMode === "perPiece" ? kcal : null,
+      kcalPer100g: activeMode === "per100g" ? kcal : null,
+      nutrients: Object.values(nutrients).every((v) => v === null) ? null : nutrients,
+    });
+  });
+
+  return form;
+}
+
+/** One catalog row: name + kcal per unit; click opens the detail card. */
+function ingredientRow(ing) {
+  const kcalText = ing.unitMode === "perPiece" ? `${ing.kcalPerPiece} ккал/шт` : `${ing.kcalPer100g} ккал/100 г`;
+  const editBtn = el("button", "", "Изменить");
+  editBtn.addEventListener("click", (event) => { event.stopPropagation(); updateScreen(ing.id); });
+  const row = el(
+    "div",
+    "recipe-row",
+    el("div", "recipe-row-info", el("span", "recipe-name", ing.name), el("span", "muted", kcalText)),
+    el("div", "recipe-row-actions", editBtn),
+  );
+  row.addEventListener("click", () => navigate(`#/ingredient/${ing.id}`));
+  return row;
+}
+
+/** Re-render the catalog screen into #app after an in-screen action. @param {string|null} [editingId] */
+function updateScreen(editingId = null) {
+  render(document.querySelector("#app"), ...renderIngredientCatalog(editingId));
+}
+
+/** Inline edit mode: pre-filled form + cancel button. @param {object} ing ingredient being edited */
+function editView(ing) {
+  const data = { name: ing.name, unitMode: ing.unitMode, kcalPerPiece: ing.kcalPerPiece, kcalPer100g: ing.kcalPer100g, nutrients: ing.nutrients };
+  const form = createIngredientForm(data, (patch) => { updateIngredient(ing.id, patch); updateScreen(); });
+  const cancelBtn = el("button", "", "Отмена");
+  cancelBtn.addEventListener("click", () => updateScreen());
+  return [el("h1", "", `Редактирование: ${ing.name}`), form, el("div", "screen-actions", cancelBtn)];
+}
+
+/** List mode: add form + catalog rows. @returns {Node[]} */
+function listView() {
+  const ingredients = listIngredients();
+  const addForm = createIngredientForm({}, (data) => { addIngredient(data); updateScreen(); }, "Добавить");
+  // Rows are spread flat so the screen returns a Node[] of elements, never a nested array.
+  const body = ingredients.length === 0
+    ? [el("p", "muted", "Справочник пуст — добавьте первый ингредиент.")]
+    : ingredients.map(ingredientRow);
+  return [el("h1", "", "Справочник ингредиентов"), addForm, ...body];
+}
+
+/** Render the ingredient catalog screen. @param {string|null} [editingId] inline edit mode when set; @returns {Node[]} nodes for #app */
+export function renderIngredientCatalog(editingId = null) {
+  if (editingId) {
+    const ing = getIngredient(editingId);
+    if (ing) return editView(ing);
+  }
+  return listView();
+}
