@@ -52,9 +52,7 @@ export function renderRecipeScreen() {
   const importBtn = el("button", "", "Импорт из JSON");
   importBtn.addEventListener("click", () => navigate("#/import"));
 
-  return [
-    el("h1", "", "Рецепты"),
-    el("div", "screen-actions", newBtn, importBtn),
-    recipes.length === 0 ? emptyState() : recipes.map((recipe) => recipeRow(recipe, byId)),
-  ];
+  // Rows are spread flat so the screen returns a Node[] of elements, never a nested array.
+  const body = recipes.length === 0 ? [emptyState()] : recipes.map((recipe) => recipeRow(recipe, byId));
+  return [el("h1", "", "Рецепты"), el("div", "screen-actions", newBtn, importBtn), ...body];
 }
