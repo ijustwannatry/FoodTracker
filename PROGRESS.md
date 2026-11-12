@@ -2,8 +2,8 @@
 
 ## Status
 
-- Last completed: FT-3
-- Next: FT-4
+- Last completed: FT-4
+- Next: FT-5
 - Blockers: none
 
 ## Log
@@ -13,6 +13,7 @@
 | FT-1 | Репозиторий и каркас проекта (Vite, index.html, main.js) | `FT-1-init-project-scaffold` | npm install/build/dev/test проверены; страница показывает «FoodTracker» |
 | FT-2 | Единицы измерения и валидация чисел | `FT-2-add-units-and-validation` | units.js + validation.js; нули разрешены, отрицательные/нечисловые отклоняются |
 | FT-3 | Ядро расчётов калорийности | `FT-3-add-calculations-core` | calculations.js: itemKcal/recipeTotalKcal/kcalPerServing/kcalPer100g/ceilUp; отсутствующий ингредиент → 0, порции/вес ≤ 0 или null → null. Примечание: пример «3 шт × 78 = 210» из плана арифметически неверен (3×78=234); реализация следует формуле из AGENTS.md §2 |
+| FT-4 | Смоук-тесты домена | `FT-4-add-domain-smoke-tests` | test/domain.test.js: штучный, г, мл, 0 ккал, qty=0, ceil порция/100г, отсутствующий ингредиент; npm test → pass |
 
 ## Backlog
 
