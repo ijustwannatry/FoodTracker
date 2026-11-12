@@ -1,6 +1,13 @@
 \# AGENTS.md — FoodTracker 
 
 
+\## 0. Verify repository state before anything else:
+   - Run `git status --porcelain`. If the output is not empty, do NOT
+     start the task. List the modified files and stop — a dirty tree
+     means the previous session crashed mid-task.
+   - Run `git log -1 --oneline`. The commit name must match the task
+     marked "Last completed" in PROGRESS.md. If they disagree, report
+     the mismatch and stop.
 
 \## 1. Project Overview
 
@@ -88,7 +95,7 @@ Recipe:
 
 \- Calculations:
 
-&#x20; - item kcal: unit `pc` → `quantity \* kcalPerPiece`; unit `g`/`ml` →
+ - item kcal: unit `pc` → `quantity \* kcalPerPiece`; unit `g`/`ml` →
 
 &#x20;   `quantity / 100 \* kcalPer100g`
 
@@ -116,11 +123,7 @@ Recipe:
 
 \- Vite as the only dev dependency (dev server + build).
 
-\- Runtime dependencies: exactly two, both for QR features only:
-
-&#x20; `qrcode` (generation) and `jsqr` (decoding). No other runtime dependency
-
-&#x20; may be added without explicit user approval.
+\- Runtime dependencies: exactly two, both for QR features only: `qrcode` (generation) and `jsqr` (decoding). No other runtime dependency may be added without explicit user approval.
 
 
 
@@ -222,9 +225,7 @@ Do not create files outside this tree unless the task explicitly says so.
 
 \- Small functions (\~30 lines max), early returns.
 
-\- JSDoc on public functions of `data/`, `share/`. Comments only for
-
-&#x20; non-obvious logic. No leftover `console.log`.
+\- JSDoc on public functions of `data/`, `share/`. Comments only for non-obvious logic. No leftover `console.log`.
 
 
 
@@ -232,28 +233,24 @@ Do not create files outside this tree unless the task explicitly says so.
 
 \- One task from PLAN.md per iteration.
 
-\- Start every session by reading ONLY `AGENTS.md` and `PROGRESS.md`.
-
-&#x20; Never scan the whole repository.
+\- Start every session by reading ONLY `AGENTS.md` and `PROGRESS.md`.; Never scan the whole repository.
 
 \- Before coding a task, read ONLY the files listed in that task.
 
-\- Minimal diffs. Do not rewrite, reformat, or refactor code outside the current
+\- Minimal diffs. Do not rewrite, reformat, or refactor code outside the current task.
 
-&#x20; task.
+\- If you spot a bug or improvement outside the current task: add it to the Backlog section of `PROGRESS.md`. Do not fix it.
 
-\- If you spot a bug or improvement outside the current task: add it to the
-
-&#x20; Backlog section of `PROGRESS.md`. Do not fix it.
-
-\- Hard limit: 150 modified lines per task. If a task exceeds it, stop and
-
-&#x20; propose a split.
+\- Hard limit: 150 modified lines per task. If a task exceeds it, stop and propose a split.
 
 \- Never modify `PLAN.md`. All status goes to `PROGRESS.md`.
 
 \- Keep replies concise: no restating requirements, no long explanations.
-
+\- Before every commit, run `git diff --shortstat` on the staged changes.
+  If insertions + deletions exceed 150: DO NOT commit. Stop and propose
+  a split (FT-<N>a / FT-<N>b with exact scope of each part), then wait
+  for the user's decision. Never compress or rewrite code just to fit
+  the limit.
 
 
 \## 7. Git Workflow
@@ -264,9 +261,7 @@ Do not create files outside this tree unless the task explicitly says so.
 
 \- The commit must include code changes AND the updated `PROGRESS.md` together.
 
-\- Commit message format: `FT-<N>-<short-description>`, Latin, kebab-case,
-
-&#x20; at most 5 words. Example: `FT-3-add-calculations-core`.
+\- Commit message format: `FT-<N>-<short-description>`, Latin, kebab-case at most 5 words. Example: `FT-3-add-calculations-core`.
 
 
 
@@ -307,14 +302,22 @@ Update Status and Log in every commit.
 
 \## 9. Stop Rule
 
-After committing, output 3–5 lines: task ID, files changed, lines changed,
+After committing:
+1. Run exactly this:
+   node ../notify/notify.mjs "<commit message> — сделано"
+   where <commit message> is the exact commit name (FT-<N>-<short-description>).
+   For checkpoint tasks append the block name, e.g. "FT-4-domain-tests — сделано, блок 1".
+2. Output 3–5 lines: task ID, files changed, lines changed, next task.
+Then STOP. Continue only on the user's explicit request.
+If the completed task is marked as a checkpoint in PLAN.md, additionally
+output a block summary: tasks done, what works now, how to verify manually.
 
-next task. Then STOP. Continue only on the user's explicit request.
-
-If the completed task is marked as a checkpoint in PLAN.md, additionally output
-
-a block summary: tasks done, what works now, how to verify manually.
-
+The commit is the hard boundary of the iteration. After the commit is
+created, no further file edits, no `git commit --amend`, no additional
+changes in this session — regardless of anything you notice. Any problem
+discovered after the commit (limit exceeded, missed file, defect) is
+recorded in PROGRESS.md Backlog/Notes and reported via the notify script.
+Fixes happen only in a later iteration, on the user's explicit request.
 
 
 \## 10. Error Rule
@@ -325,6 +328,7 @@ PROGRESS.md Status, wait for the user. Do not continue silently and do not
 
 rewrite the plan.
 
+Also run: node ../notify/notify.mjs "FT-<N> — блокер: <краткая причина>"
 
 
 \## 11. Session Start Protocol
