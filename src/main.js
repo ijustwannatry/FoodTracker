@@ -1,12 +1,26 @@
-// Minimal bootstrap: seeds the catalog on first run, then renders the app heading into #app.
+// Bootstrap: seed the catalog on first run, then start the hash router with placeholder screens.
 import { seedIfEmpty } from "./data/seed.js";
-
-const app = document.querySelector('#app');
+import { el } from "./ui/dom.js";
+import { startRouter } from "./ui/router.js";
 
 seedIfEmpty();
 
-if (app) {
-  const h1 = document.createElement('h1');
-  h1.textContent = 'FoodTracker';
-  app.append(h1);
+const app = document.querySelector("#app");
+
+/** Placeholder screen; real screens arrive in FT-10+. @param {string} title heading text. */
+function placeholder(title) {
+  return () => [el("h1", "", title), el("p", "muted", "Экран появится в следующих задачах.")];
 }
+
+const screens = {
+  recipes: placeholder("Рецепты"),
+  ingredients: placeholder("Справочник ингредиентов"),
+  ingredientDetail: (params) => [el("h1", "", `Ингредиент ${params.id}`), el("p", "muted", "Экран появится в следующих задачах.")],
+  recipeNew: placeholder("Новый рецепт"),
+  recipeView: (params) => [el("h1", "", `Рецепт ${params.id}`), el("p", "muted", "Экран появится в следующих задачах.")],
+  recipeEdit: (params) => [el("h1", "", `Редактирование ${params.id}`), el("p", "muted", "Экран появится в следующих задачах.")],
+  import: placeholder("Импорт из JSON"),
+  notFound: () => [el("h1", "", "Маршрут не найден"), el("p", "muted", "Проверьте адрес в строке.")],
+};
+
+startRouter(app, screens);

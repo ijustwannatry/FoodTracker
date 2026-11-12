@@ -2,8 +2,8 @@
 
 ## Status
 
-- Last completed: FT-8
-- Next: FT-9
+- Last completed: FT-9
+- Next: FT-10
 - Blockers: none
 
 ## Log
@@ -18,6 +18,7 @@
 | FT-6 | Репозиторий ингредиентов | `FT-6-add-ingredient-repo` | ingredientRepo.js: list/get/add/update/findIngredientByName (точное имя после trim, case-sensitive); id `ing_...`; неактивный слот kcal принудительно null; нутриенты сохраняют будущие ключи; битый/пустой ввод бросает Error; данные переживают «перезагрузку» |
 | FT-7 | Репозиторий рецептов | `FT-7-add-recipe-repo` | recipeRepo.js: list/get/add/update/delete; id `rec_...`; валидация name/items/quantity>=0/unit∈{g,ml,pc}/portions/cookedWeightG (null разрешена); processText по умолчанию ""; createdAt/updatedAt = Date.now(); update — merge + ревалидация + updatedAt; delete → true/false; CRUD и «перезагрузка» проверены смоуком; npm test → pass |
 | FT-8 | Сид тестовых ингредиентов | `FT-8-add-seed-ingredients` | seed.js: SEED_INGREDIENTS (6 шт.: вода 0 ккал/100г, яйцо куриное на штуку с БЖУ, молоко, мука, масло, рис), `seedIfEmpty()` идемпотентен; main.js вызывает сид при старте; смоук: первый запуск создаёт 6, второй — без дублей; npm test → pass |
+| FT-9 | UI-каркас: роутер, DOM-хелперы, базовые стили | `FT-9-add-ui-router-scaffold` | router.js (7 маршрутов + notFound), dom.js (el/clear/render), styles.css; main.js — заглушки экранов; npm build → ok |
 
 ## Backlog
 
