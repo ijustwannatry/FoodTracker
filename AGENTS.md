@@ -251,6 +251,11 @@ Do not create files outside this tree unless the task explicitly says so.
   a split (FT-<N>a / FT-<N>b with exact scope of each part), then wait
   for the user's decision. Never compress or rewrite code just to fit
   the limit.
+\- The notify command is infrastructure, not a task. Run it EXACTLY once,
+  verbatim as specified. If it fails or errors, do NOT retry, do NOT send
+  test messages, do NOT investigate encodings or workarounds. Skip it,
+  add one line about the failure to PROGRESS.md Notes, and continue the
+  Stop Rule. The user maintains the notify script.
 
 
 \## 7. Git Workflow
@@ -303,10 +308,12 @@ Update Status and Log in every commit.
 \## 9. Stop Rule
 
 After committing:
-1. Run exactly this:
-   node ../notify/notify.mjs "<commit message> — сделано"
+1. Run EXACTLY once:
+   node ../notify/notify.mjs "<commit message> - done"
    where <commit message> is the exact commit name (FT-<N>-<short-description>).
-   For checkpoint tasks append the block name, e.g. "FT-4-domain-tests — сделано, блок 1".
+   The message MUST be pure ASCII: use a plain hyphen "-", never an em-dash,
+   never Cyrillic or any other non-ASCII character.
+   For checkpoint tasks append the block number, e.g. "FT-4-domain-tests - done block 1".
 2. Output 3–5 lines: task ID, files changed, lines changed, next task.
 Then STOP. Continue only on the user's explicit request.
 If the completed task is marked as a checkpoint in PLAN.md, additionally
@@ -328,7 +335,7 @@ PROGRESS.md Status, wait for the user. Do not continue silently and do not
 
 rewrite the plan.
 
-Also run: node ../notify/notify.mjs "FT-<N> — блокер: <краткая причина>"
+Also run exactly once: node ../notify/notify.mjs "FT-<N> - blocked - <short reason>"
 
 
 \## 11. Session Start Protocol
