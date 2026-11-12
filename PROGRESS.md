@@ -2,8 +2,8 @@
 
 ## Status
 
-- Last completed: FT-11
-- Next: FT-12
+- Last completed: FT-12
+- Next: FT-13
 - Blockers: none
 
 ## Log
@@ -21,6 +21,7 @@
 | FT-9 | UI-каркас: роутер, DOM-хелперы, базовые стили | `FT-9-add-ui-router-scaffold` | router.js (7 маршрутов + notFound), dom.js (el/clear/render), styles.css; main.js — заглушки экранов; npm build → ok |
 | FT-10 | Экран компактного списка рецептов | `FT-10-add-recipe-list-screen` | recipeList.js: имя + ккал через `recipeTotalKcal` при отрисовке, «Открыть»/«Изменить», «Новый рецепт» → #/recipe/new, «Импорт из JSON» → #/import, пустое состояние с CTA; main.js подключён; стили строк/пустого состояния; npm test/build → ok |
 | FT-11 | Экран справочника ингредиентов | `FT-11-add-ingredient-catalog-screen` | ingredientCatalog.js (черновик упавшей сессии завершён): общая форма createIngredientForm (переиспользуется в FT-12), список + добавление + инлайн-редактирование, клик по строке → #/ingredient/{id}; main.js подключён; стили формы. Исправлен рендер списка: строки теперь плоским `...spread` (черновик возвращал вложенный массив `.map()`, который `render` не расплющивал — при наличии ингредиентов список показывал «[object HTMLDivElement]»; аналогичный баг есть в FT-10, см. Backlog). Примечание: ~190 строк — превышение лимита 150 (§6) явльно одобрено пользователем одним коммитом |
+| FT-12 | Карточка ингредиента | `FT-12-add-ingredient-detail-card` | ingredientDetail.js: маршрут #/ingredient/{id}; имя + тип + ккал (за штуку / на 100 г/мл); таблица Б/Ж/У с пометкой «не указано» при отсутствии; инлайн-редактирование через общую createIngredientForm из FT-11; кнопка «Назад к справочнику»; main.js подключён; стили таблицы. npm test/build → ok |
 
 ## Backlog
 

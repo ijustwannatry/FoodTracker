@@ -1,0 +1,67 @@
+// Ingredient detail card (route #/ingredient/{id}): view kcal + nutrients, inline edit via the shared form from FT-11.
+
+import { el, render } from "./dom.js";
+import { getIngredient, updateIngredient } from "../data/ingredientRepo.js";
+import { createIngredientForm } from "./ingredientCatalog.js";
+
+const NUTRIENT_ROWS = [
+  ["protein", "Белки"],
+  ["fat", "Жиры"],
+  ["carbs", "Углеводы"],
+];
+
+/** Navigate to a hash route. @param {string} hash e.g. "#/ingredients" */
+function navigate(hash) { window.location.hash = hash; }
+
+/** kcal summary line for the unit mode. @param {object} ing ingredient */
+function kcalText(ing) {
+  return ing.unitMode === "perPiece" ? `${ing.kcalPerPiece} ккал за штуку` : `${ing.kcalPer100g} ккал на 100 г/мл`;
+}
+
+/** Nutrients table; absent values shown as «не указано». @param {object|null} nutrients */
+function nutrientTable(nutrients) {
+  const rows = NUTRIENT_ROWS.map(([key, label]) => {
+    const value = nutrients && nutrients[key] != null ? `${nutrients[key]} г` : "не указано";
+    return el("tr", "", el("td", "", label), el("td", "", value));
+  });
+  return el("table", "ing-table", el("tbody", "", ...rows));
+}
+
+/** Re-render the card screen into #app after an in-screen action. @param {string} id @param {boolean} [editing] */
+function updateScreen(id, editing = false) {
+  render(document.querySelector("#app"), ...renderIngredientDetail(id, editing));
+}
+
+/** View mode: name, type, kcal, nutrients table, actions. @param {object} ing ingredient */
+function viewMode(ing) {
+  const editBtn = el("button", "", "Редактировать");
+  editBtn.addEventListener("click", () => updateScreen(ing.id, true));
+  const backBtn = el("button", "", "Назад к справочнику");
+  backBtn.addEventListener("click", () => navigate("#/ingredients"));
+  return [
+    el("h1", "", ing.name),
+    el("p", "muted", `${ing.unitMode === "perPiece" ? "Штучный ингредиент" : "На 100 г/мл"} · ${kcalText(ing)}`),
+    nutrientTable(ing.nutrients),
+    el("div", "screen-actions", editBtn, backBtn),
+  ];
+}
+
+/** Edit mode: shared pre-filled form + cancel. @param {object} ing ingredient being edited */
+function editMode(ing) {
+  const data = { name: ing.name, unitMode: ing.unitMode, kcalPerPiece: ing.kcalPerPiece, kcalPer100g: ing.kcalPer100g, nutrients: ing.nutrients };
+  const form = createIngredientForm(data, (patch) => { updateIngredient(ing.id, patch); updateScreen(ing.id); });
+  const cancelBtn = el("button", "", "Отмена");
+  cancelBtn.addEventListener("click", () => updateScreen(ing.id));
+  return [el("h1", "", `Редактирование: ${ing.name}`), form, el("div", "screen-actions", cancelBtn)];
+}
+
+/** Render the ingredient detail card. @param {string} id @param {boolean} [editing] inline edit mode when set; @returns {Node[]} nodes for #app */
+export function renderIngredientDetail(id, editing = false) {
+  const ing = getIngredient(id);
+  if (!ing) {
+    const backBtn = el("button", "", "Назад к справочнику");
+    backBtn.addEventListener("click", () => navigate("#/ingredients"));
+    return [el("h1", "", "Ингредиент не найден"), el("p", "muted", "Проверьте адрес в строке."), el("div", "screen-actions", backBtn)];
+  }
+  return editing ? editMode(ing) : viewMode(ing);
+}
