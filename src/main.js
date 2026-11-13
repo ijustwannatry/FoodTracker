@@ -6,6 +6,7 @@ import { renderRecipeScreen } from "./ui/recipeList.js";
 import { renderIngredientCatalog } from "./ui/ingredientCatalog.js";
 import { renderIngredientDetail } from "./ui/ingredientDetail.js";
 import { renderRecipeForm } from "./ui/recipeForm.js";
+import { renderRecipeView } from "./ui/recipeView.js";
 
 seedIfEmpty();
 
@@ -21,7 +22,7 @@ const screens = {
   ingredients: () => renderIngredientCatalog(),
   ingredientDetail: (params) => renderIngredientDetail(params.id),
   recipeNew: () => renderRecipeForm(),
-  recipeView: (params) => [el("h1", "", `Рецепт ${params.id}`), el("p", "muted", "Экран появится в следующих задачах.")],
+  recipeView: (params) => renderRecipeView(params.id),
   recipeEdit: (params) => renderRecipeForm(params.id),
   import: placeholder("Импорт из JSON"),
   notFound: () => [el("h1", "", "Маршрут не найден"), el("p", "muted", "Проверьте адрес в строке.")],

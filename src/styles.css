@@ -58,3 +58,7 @@ a { color: #2f6fed; }
 
 /* FT-15: recipe form action buttons */
 .form-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+
+/* FT-16: recipe view totals */
+.recipe-total { font-weight: 700; font-size: 1.1rem; }
+.item-kcal { width: 92px; text-align: right; color: #38424e; }
