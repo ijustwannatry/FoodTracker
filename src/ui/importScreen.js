@@ -5,6 +5,7 @@ import { el, render } from "./dom.js";
 import { listIngredients, addIngredient, updateIngredient } from "../data/ingredientRepo.js";
 import { addRecipe } from "../data/recipeRepo.js";
 import { parseSharePayload, mapCatalogImport, mapRecipeImport } from "../share/shareFormat.js";
+import { PROMPT_TEXT } from "../share/promptText.js";
 
 /** Navigate to a hash route. @param {string} hash e.g. "#/recipes" */
 function navigate(hash) {
@@ -34,6 +35,23 @@ function joinedLine(label, texts) {
 /** Error lines: one .form-error paragraph per message. @returns {HTMLElement[]} */
 function errorLines(messages) {
   return messages.map((message) => el("p", "form-error", message));
+}
+
+/** Collapsible hint block with the canonical LLM prompt and a copy button. @returns {HTMLElement} */
+function promptHintBlock() {
+  const status = el("p", "muted");
+  const copyBtn = el("button", "", "Копировать промпт");
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(PROMPT_TEXT);
+      status.textContent = "Промпт скопирован в буфер обмена.";
+    } catch (error) {
+      status.textContent = "Не удалось скопировать: буфер обмена доступен только на localhost или HTTPS.";
+    }
+  });
+  const details = el("details", "");
+  details.append(el("summary", "", "Как получить JSON из нейросети"), el("pre", "muted", PROMPT_TEXT), copyBtn, status);
+  return details;
 }
 
 /** Render the import screen. @returns {Node[]} nodes for #app */
@@ -125,5 +143,5 @@ export function renderImportScreen() {
   parseBtn.addEventListener("click", doParse);
 
   paint();
-  return [el("h1", "", "Импорт из JSON"), el("p", "muted", "Вставьте JSON рецепта или справочника (формат обмена v1) и нажмите «Разобрать»."), input, el("div", "form-actions", parseBtn), resultSlot];
+  return [el("h1", "", "Импорт из JSON"), el("p", "muted", "Вставьте JSON рецепта или справочника (формат обмена v1) и нажмите «Разобрать»."), promptHintBlock(), input, el("div", "form-actions", parseBtn), resultSlot];
 }
