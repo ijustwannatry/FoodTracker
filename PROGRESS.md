@@ -2,8 +2,8 @@
 
 ## Status
 
-- Last completed: FT-13
-- Next: FT-14
+- Last completed: FT-14
+- Next: FT-15
 - Blockers: none
 
 ## Log
@@ -24,8 +24,8 @@
 | FT-12 | Карточка ингредиента | `FT-12-add-ingredient-detail-card` | ingredientDetail.js: маршрут #/ingredient/{id}; имя + тип + ккал (за штуку / на 100 г/мл); таблица Б/Ж/У с пометкой «не указано» при отсутствии; инлайн-редактирование через общую createIngredientForm из FT-11; кнопка «Назад к справочнику»; main.js подключён; стили таблицы. npm test/build → ok |
 | FT-10 bugfix | Исправлен рендер списка рецептов | `FT-10-fix-recipe-list-render` | recipeList.js: строки теперь плоским `...spread`, как в FT-11 — при наличии рецептов список снова показывает карточки, а не «[object HTMLDivElement]». npm test/build → ok |
 | FT-13 | Пикер ингредиентов для формы рецепта (переделка) | `FT-13-add-ingredient-picker-scaffold` | ingredientPicker.js: поиск по подстроке (listIngredients + filter), выбор существующего через onPick(id), быстрое создание через общую createIngredientForm («Добавить и выбрать») + addIngredient; null-safe отображение ккал («ккал не указано»). Переделан после сброса: предыдущая сессия закоммитила FT-13 дважды — второй коммит заменил рабочую реализацию битой (точное совпадение вместо подстроки, console.log + TODO-заглушка выбора, нет onPick), плюс был незакоммичен неполный черновик FT-14; всё после FT-10-fix сброшено. npm build/test → ok |
+| FT-14 | Форма рецепта: каркас и таблица ингредиентов (часть 1) | `FT-14-add-recipe-form-scaffold` | recipeForm.js: поле названия, таблица позиций (имя/количество/единица), добавление через пикер (createIngredientPicker → onPick(id)), удаление позиции; единицы ограничены allowedUnitsFor (штучный → только «шт», на 100г → г/мл); поле процесса приготовления. main.js: #/recipe/new подключён к форме. styles.css: стили формы, строк позиций и пикера (из Backlog FT-13). Строки несут dataset.ingredientId для сохранения в FT-15. npm test/build → ok |
 
 ## Backlog
-- Стили пикера (.picker-search/.picker-list/.picker-add) — в список файлов FT-13 не входят; добавить при подключении к форме рецепта (FT-14)
 - Массовый экспорт всех рецептов одним JSON-файлом
 - Расчёт БЖУ блюда по нутриентам ингредиентов (данные уже в схеме)

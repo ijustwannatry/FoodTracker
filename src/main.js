@@ -5,6 +5,7 @@ import { startRouter } from "./ui/router.js";
 import { renderRecipeScreen } from "./ui/recipeList.js";
 import { renderIngredientCatalog } from "./ui/ingredientCatalog.js";
 import { renderIngredientDetail } from "./ui/ingredientDetail.js";
+import { renderRecipeForm } from "./ui/recipeForm.js";
 
 seedIfEmpty();
 
@@ -19,7 +20,7 @@ const screens = {
   recipes: () => renderRecipeScreen(),
   ingredients: () => renderIngredientCatalog(),
   ingredientDetail: (params) => renderIngredientDetail(params.id),
-  recipeNew: placeholder("Новый рецепт"),
+  recipeNew: () => renderRecipeForm(),
   recipeView: (params) => [el("h1", "", `Рецепт ${params.id}`), el("p", "muted", "Экран появится в следующих задачах.")],
   recipeEdit: (params) => [el("h1", "", `Редактирование ${params.id}`), el("p", "muted", "Экран появится в следующих задачах.")],
   import: placeholder("Импорт из JSON"),
