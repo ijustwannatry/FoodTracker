@@ -4,6 +4,8 @@
 import { el, render } from "./dom.js";
 import { listIngredients, getIngredient, addIngredient, updateIngredient } from "../data/ingredientRepo.js";
 import { isValidKcal, isValidNutrient } from "../domain/validation.js";
+import { openShareModal } from "./shareModal.js";
+import { serializeCatalogShare } from "../share/shareFormat.js";
 
 const NUTRIENT_FIELDS = [
   ["protein", "Белки"],
@@ -166,7 +168,9 @@ function listView() {
   const body = ingredients.length === 0
     ? [el("p", "muted", "Справочник пуст — добавьте первый ингредиент.")]
     : ingredients.map(ingredientRow);
-  return [el("h1", "", "Справочник ингредиентов"), addForm, ...body];
+  const exportBtn = el("button", "", "Экспорт справочника");
+  exportBtn.addEventListener("click", () => openShareModal("Экспорт справочника", serializeCatalogShare(ingredients)));
+  return [el("h1", "", "Справочник ингредиентов"), el("div", "screen-actions", exportBtn), addForm, ...body];
 }
 
 /** Render the ingredient catalog screen. @param {string|null} [editingId] inline edit mode when set; @returns {Node[]} nodes for #app */

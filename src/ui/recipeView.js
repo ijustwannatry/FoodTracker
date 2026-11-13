@@ -5,6 +5,8 @@ import { el } from "./dom.js";
 import { getRecipe } from "../data/recipeRepo.js";
 import { listIngredients } from "../data/ingredientRepo.js";
 import { ceilUp, itemKcal, kcalPer100g, kcalPerServing, recipeTotalKcal } from "../domain/calculations.js";
+import { openShareModal } from "./shareModal.js";
+import { serializeRecipeShare } from "../share/shareFormat.js";
 
 const UNIT_LABELS = { g: "г", ml: "мл", pc: "шт" };
 
@@ -78,9 +80,11 @@ export function renderRecipeView(id) {
 
   const editBtn = el("button", "", "Изменить");
   editBtn.addEventListener("click", () => navigate(`#/recipe/${id}/edit`));
+  const shareBtn = el("button", "", "Поделиться");
+  shareBtn.addEventListener("click", () => openShareModal(`Поделиться рецептом «${recipe.name}»`, serializeRecipeShare(recipe, byId)));
   const backBtn = el("button", "", "К списку рецептов");
   backBtn.addEventListener("click", () => navigate("#/recipes"));
-  nodes.push(el("div", "screen-actions", editBtn, backBtn));
+  nodes.push(el("div", "screen-actions", editBtn, shareBtn, backBtn));
 
   return nodes;
 }

@@ -62,3 +62,12 @@ a { color: #2f6fed; }
 /* FT-16: recipe view totals */
 .recipe-total { font-weight: 700; font-size: 1.1rem; }
 .item-kcal { width: 92px; text-align: right; color: #38424e; }
+
+/* FT-20: share modal (final polish in FT-22) */
+.share-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(28, 35, 48, 0.5); }
+.share-modal-content { width: calc(100% - 32px); max-width: 440px; max-height: 90vh; overflow-y: auto; background: #fff; border-radius: 8px; padding: 20px; }
+.share-qr { display: block; width: 260px; max-width: 100%; margin: 0 auto 12px; }
+.share-text { width: 100%; min-height: 96px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 8px; overflow: auto; }
+.share-note.warn { color: #a05a00; }
+.share-copy-status { min-height: 1.4em; margin: 6px 0 0; text-align: right; }
+.share-modal-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
