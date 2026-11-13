@@ -1,4 +1,4 @@
-/* FoodTracker base styles. Final visual polish lands in FT-22. */
+/* FoodTracker base styles. */
 * { box-sizing: border-box; }
 
 body {
@@ -63,7 +63,7 @@ a { color: #2f6fed; }
 .recipe-total { font-weight: 700; font-size: 1.1rem; }
 .item-kcal { width: 92px; text-align: right; color: #38424e; }
 
-/* FT-20: share modal (final polish in FT-22) */
+/* FT-20/FT-22: share modal */
 .share-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(28, 35, 48, 0.5); }
 .share-modal-content { width: calc(100% - 32px); max-width: 440px; max-height: 90vh; overflow-y: auto; background: #fff; border-radius: 8px; padding: 20px; }
 .share-qr { display: block; width: 260px; max-width: 100%; margin: 0 auto 12px; }
@@ -72,6 +72,7 @@ a { color: #2f6fed; }
 .share-copy-status { min-height: 1.4em; margin: 6px 0 0; text-align: right; }
 .share-modal-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 
-/* FT-21: QR scanner overlay (final polish in FT-22) */
+/* FT-21/FT-22: QR scanner overlay */
 .qr-overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #1c2330; color: #fff; }
-.qr-overlay video { max-width: 96vw; max-height: 52vh; background: #000; }
+.qr-overlay video { max-width: 96vw; max-height: 52vh; border-radius: 8px; background: #000; }
+.qr-overlay .muted { color: rgba(255, 255, 255, 0.7); }

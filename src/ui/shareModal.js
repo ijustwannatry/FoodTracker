@@ -1,8 +1,8 @@
 // Share modal: QR image (dataURL) + read-only payload text + copy button.
-// Length rules per AGENTS.md §12: warn above 1500 chars, refuse QR above 2500.
+// Length rules per AGENTS.md §12 (warn >1500 chars, refuse >2500) plus a UTF-8 byte-capacity guard.
 
 import { el } from "./dom.js";
-import { generateQrDataUrl, qrLengthStatus, QR_WARN_LIMIT, QR_MAX_LIMIT } from "../share/qr.js";
+import { generateQrDataUrl, qrFitsInCode, qrLengthStatus, QR_WARN_LIMIT, QR_MAX_LIMIT } from "../share/qr.js";
 
 /** "Копировать текст" button plus a status line for success/failure. @param {string} payload */
 function copyBlock(payload) {
@@ -26,15 +26,19 @@ export function openShareModal(title, payload) {
 
   content.appendChild(el("h2", "", title));
 
-  if (qrLengthStatus(payload) === "refuse") {
-    // Payload too long for a QR: text only, with an explanation.
-    content.appendChild(el("p", "share-note", `Текст длиннее ${QR_MAX_LIMIT} символов — QR не генерируется. Скопируйте текст вручную.`));
+  const status = qrLengthStatus(payload);
+  if (status === "refuse" || !qrFitsInCode(payload)) {
+    // Payload too long for a QR (by char count or UTF-8 byte size): text only, with an explanation.
+    const reason = status === "refuse"
+      ? `Текст длиннее ${QR_MAX_LIMIT} символов — QR не генерируется.`
+      : "Текст слишком большой для QR кода — он не может быть закодирован.";
+    content.appendChild(el("p", "share-note", `${reason} Скопируйте текст вручную.`));
   } else {
     const img = el("img", "share-qr");
     img.alt = "QR код";
     content.appendChild(img);
     generateQrDataUrl(payload).then((url) => { img.src = url; });
-    if (payload.length > QR_WARN_LIMIT) {
+    if (status === "warn") {
       content.appendChild(el("p", "share-note warn", `Текст длиннее ${QR_WARN_LIMIT} символов — сканирование QR может быть ненадёжным.`));
     }
   }

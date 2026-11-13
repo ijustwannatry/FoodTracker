@@ -100,6 +100,17 @@ function collectItems(itemsTable) {
   return { items };
 }
 
+/** Read an optional non-negative number input; empty means null, invalid value → error string.
+ * @param {HTMLInputElement} input @param {string} label field label for the error text
+ * @returns {{value?: number|null, error?: string}} */
+function readOptionalNumber(input, label) {
+  const raw = input.value.trim();
+  if (raw === "") return { value: null };
+  const num = Number(raw);
+  if (!isValidQuantity(num)) return { error: `Некорректное значение поля «${label}»` };
+  return { value: num };
+}
+
 /**
  * Render the recipe form screen. Create mode when recipeId is absent; edit mode
  * pre-fills name, item rows and process text from an existing recipe (FT-15).
@@ -143,6 +154,20 @@ export function renderRecipeForm(recipeId) {
   processText.placeholder = "Описание приготовления…";
   if (existing) processText.value = existing.processText ?? "";
 
+  const portionsInput = el("input", "portions-input");
+  portionsInput.type = "number";
+  portionsInput.min = "0";
+  portionsInput.step = "any";
+  portionsInput.placeholder = "Порции (необязательно)";
+  if (existing && existing.portions != null) portionsInput.value = String(existing.portions);
+
+  const weightInput = el("input", "weight-input");
+  weightInput.type = "number";
+  weightInput.min = "0";
+  weightInput.step = "any";
+  weightInput.placeholder = "Вес готового блюда, г (необязательно)";
+  if (existing && existing.cookedWeightG != null) weightInput.value = String(existing.cookedWeightG);
+
   const errorLine = el("p", "form-error");
   function showError(message) {
     errorLine.textContent = message;
@@ -153,9 +178,13 @@ export function renderRecipeForm(recipeId) {
     if (!name) return showError("Название рецепта не может быть пустым.");
     const { items, error } = collectItems(itemsTable);
     if (error) return showError(error);
+    const portions = readOptionalNumber(portionsInput, "Порции");
+    if (portions.error) return showError(portions.error);
+    const weight = readOptionalNumber(weightInput, "Готовое блюдо, г");
+    if (weight.error) return showError(weight.error);
     try {
-      if (editing) updateRecipe(recipeId, { name, items, processText: processText.value });
-      else addRecipe({ name, items, portions: null, cookedWeightG: null, processText: processText.value });
+      if (editing) updateRecipe(recipeId, { name, items, portions: portions.value, cookedWeightG: weight.value, processText: processText.value });
+      else addRecipe({ name, items, portions: portions.value, cookedWeightG: weight.value, processText: processText.value });
     } catch (err) {
       return showError(`Не удалось сохранить рецепт: ${err.message}`);
     }
@@ -175,6 +204,8 @@ export function renderRecipeForm(recipeId) {
       el("label", "form-field", "Название", nameInput),
       itemsTable,
       createIngredientPicker(addItem),
+      el("label", "form-field", "Порции", portionsInput),
+      el("label", "form-field", "Готовое блюдо, г", weightInput),
       el("label", "form-field", "Приготовление", processText),
       errorLine,
       el("div", "form-actions", saveBtn, cancelBtn),
