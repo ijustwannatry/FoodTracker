@@ -1,0 +1,129 @@
+// Import screen (route #/import): paste a v1 share payload (recipe or catalog JSON),
+// parse it into a preview with matched/to-create/errors lists, then apply to storage.
+
+import { el, render } from "./dom.js";
+import { listIngredients, addIngredient, updateIngredient } from "../data/ingredientRepo.js";
+import { addRecipe } from "../data/recipeRepo.js";
+import { parseSharePayload, mapCatalogImport, mapRecipeImport } from "../share/shareFormat.js";
+
+/** Navigate to a hash route. @param {string} hash e.g. "#/recipes" */
+function navigate(hash) {
+  window.location.hash = hash;
+}
+
+/** Human-readable kcal label for an ingredient entry, e.g. "78 ккал/шт". */
+function kcalLabel(entry) {
+  const perPiece = entry.unitMode === "perPiece";
+  return `${entry.name}: ${perPiece ? entry.kcalPerPiece : entry.kcalPer100g} ккал/${perPiece ? "шт" : "100 г"}`;
+}
+
+/** Error message if any nutrients value is negative or non-finite, else null. */
+function nutrientsError(name, nutrients) {
+  for (const [key, value] of Object.entries(nutrients ?? {})) {
+    if (!(value === null || (typeof value === "number" && Number.isFinite(value) && value >= 0))) return `«${name}»: неверное значение «${key}»`;
+  }
+  return null;
+}
+
+/** One muted line of joined list text, or null when the list is empty. */
+function joinedLine(label, texts) {
+  if (!texts.length) return null;
+  return el("p", "muted", `${label}: ${texts.join("; ")}`);
+}
+
+/** Error lines: one .form-error paragraph per message. @returns {HTMLElement[]} */
+function errorLines(messages) {
+  return messages.map((message) => el("p", "form-error", message));
+}
+
+/** Render the import screen. @returns {Node[]} nodes for #app */
+export function renderImportScreen() {
+  const input = el("textarea", "");
+  input.rows = 8;
+  const resultSlot = el("div");
+  let preview = null; // null | {error: string} | recipe preview | catalog preview
+
+  /** Replace the result slot with the current state: hint, error or preview plus apply button. */
+  function paint() {
+    if (!preview) return render(resultSlot, el("p", "muted", "После нажатия «Разобрать» здесь появится предпросмотр."));
+    if (preview.error) return render(resultSlot, ...errorLines([preview.error]));
+
+    const nodes = [];
+    if (preview.kind === "recipe") {
+      const draft = preview.recipeDraft;
+      nodes.push(el("h2", "", `Рецепт «${draft.name}»`), el("p", "muted", `Позиций: ${draft.items.length}`));
+      nodes.push(...[joinedLine("Совпали с справочником", preview.matched), joinedLine("Будут созданы", preview.toCreate.map(kcalLabel)), joinedLine("Предупреждения", preview.warnings)].filter(Boolean));
+      nodes.push(...errorLines(preview.errors));
+      if (!draft.items.length) { nodes.push(el("p", "muted", "Валидных позиций не осталось — создать рецепт нельзя.")); }
+      else nodes.push(applyButton("Создать рецепт", applyRecipe));
+    } else {
+      nodes.push(el("h2", "", "Справочник ингредиентов"), el("p", "muted", `Новых: ${preview.additions.length}, обновлений: ${preview.updates.length}`));
+      nodes.push(...[joinedLine("Будут добавлены", preview.additions.map(kcalLabel)), joinedLine("Обновятся", preview.updates.map((u) => u.name))].filter(Boolean));
+      nodes.push(...errorLines(preview.errors));
+      if (!preview.additions.length && !preview.updates.length) { nodes.push(el("p", "muted", "Добавлять и обновлять нечего.")); }
+      else nodes.push(applyButton("Импортировать справочник", applyCatalog));
+    }
+    render(resultSlot, ...nodes);
+  }
+
+  /** A button wired to an action; shared by both preview branches. */
+  function applyButton(label, action) {
+    const btn = el("button", "", label);
+    btn.addEventListener("click", () => action());
+    return btn;
+  }
+
+  /** Create missing ingredients all-or-nothing, resolve item ids, add the recipe as new and open it. */
+  function applyRecipe() {
+    try {
+      const badEntry = preview.toCreate.find((entry) => nutrientsError(entry.name, entry.nutrients));
+      if (badEntry) throw new Error(nutrientsError(badEntry.name, badEntry.nutrients));
+      for (const entry of preview.toCreate) addIngredient(entry);
+      const idByName = new Map(listIngredients().map((ing) => [ing.name.trim(), ing.id]));
+      const items = [];
+      for (const item of preview.recipeDraft.items) {
+        const ingredientId = idByName.get(item.name);
+        if (!ingredientId) continue; // defensive: every draft name is resolvable by construction
+        items.push({ ingredientId, quantity: item.quantity, unit: item.unit });
+      }
+      if (!items.length) throw new Error("Валидных позиций не осталось — рецепт не создан");
+      const draft = preview.recipeDraft;
+      const recipe = addRecipe({ name: draft.name, items, portions: draft.portions, cookedWeightG: draft.cookedWeightG, processText: draft.processText });
+      navigate(`#/recipe/${recipe.id}`);
+    } catch (error) { fail(String(error.message ?? error)); }
+  }
+
+  /** Apply catalog additions and updates to the ingredient repository. */
+  function applyCatalog() {
+    try {
+      const bad = [...preview.additions.map((e) => [e.name, e.nutrients]), ...preview.updates.map((u) => [u.name, u.patch.nutrients])].find(([n, x]) => nutrientsError(n, x));
+      if (bad) throw new Error(nutrientsError(bad[0], bad[1]));
+      for (const entry of preview.additions) addIngredient(entry);
+      for (const update of preview.updates) updateIngredient(update.id, update.patch);
+      navigate("#/ingredients");
+    } catch (error) { fail(String(error.message ?? error)); }
+  }
+
+  /** Show a parse/apply failure inline without losing the pasted text. */
+  function fail(message) {
+    preview = { error: message };
+    paint();
+  }
+
+  /** Parse the textarea content into a preview; failures become an inline error. */
+  function doParse() {
+    try {
+      const payload = parseSharePayload(input.value);
+      const ingredients = listIngredients();
+      if (payload.type === "recipe") preview = { kind: "recipe", ...mapRecipeImport(payload, ingredients) };
+      else preview = { kind: "catalog", ...mapCatalogImport(payload, ingredients) };
+      paint();
+    } catch (error) { fail(String(error.message ?? error)); }
+  }
+
+  const parseBtn = el("button", "", "Разобрать");
+  parseBtn.addEventListener("click", doParse);
+
+  paint();
+  return [el("h1", "", "Импорт из JSON"), el("p", "muted", "Вставьте JSON рецепта или справочника (формат обмена v1) и нажмите «Разобрать»."), input, el("div", "form-actions", parseBtn), resultSlot];
+}
