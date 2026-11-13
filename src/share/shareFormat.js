@@ -1,0 +1,95 @@
+// shareFormat.js — pure serialization/parsing of the v1 share format (AGENTS.md §12).
+import { allowedUnitsFor } from '../domain/units.js';
+
+const okNum = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0;
+/** Nutrients object with only finite p/f/c values, or null when absent. */
+function nutObj(n) {
+  if (!n || typeof n !== 'object') return null;
+  const out = {}; for (const k of ['p', 'f', 'c']) if (typeof n[k] === 'number' && Number.isFinite(n[k])) out[k] = n[k];
+  return Object.keys(out).length ? out : null;
+}
+const lookup = (m, id) => (m instanceof Map ? m.get(id) : m[id]);
+
+/** Serialize a recipe into the v1 share payload string; items with missing ingredients are skipped. */
+export function serializeRecipeShare(recipe, ingredientsById) {
+  const items = [];
+  for (const it of recipe.items ?? []) {
+    const ing = lookup(ingredientsById, it.ingredientId);
+    if (!ing) continue;
+    const kcal = it.unit === 'pc' ? ing.kcalPerPiece : ing.kcalPer100g;
+    const tuple = [ing.name, it.quantity, it.unit, okNum(kcal) ? kcal : null];
+    const n = nutObj(ing.nutrients); if (n) tuple.push(n);
+    items.push(tuple);
+  }
+  return JSON.stringify({ v: 1, type: 'recipe', name: recipe.name, items, portions: okNum(recipe.portions) ? recipe.portions : null, weight: okNum(recipe.cookedWeightG) ? recipe.cookedWeightG : null, text: typeof recipe.processText === 'string' ? recipe.processText : '' });
+}
+
+/** Serialize the ingredient catalog into the v1 share payload string. */
+export function serializeCatalogShare(ingredients) {
+  const list = ingredients.map((ing) => {
+    const e = { name: ing.name, mode: ing.unitMode };
+    if (okNum(ing.kcalPerPiece)) e.kcal = ing.kcalPerPiece; else if (okNum(ing.kcalPer100g)) e.kcal = ing.kcalPer100g;
+    const n = nutObj(ing.nutrients); if (n) e.n = n;
+    return e;
+  });
+  return JSON.stringify({ v: 1, type: 'catalog', ingredients: list });
+}
+
+/** Parse a share payload string and validate the envelope; throws Error with a clear message on invalid data. */
+export function parseSharePayload(text) {
+  let p; try { p = JSON.parse(String(text).trim()); } catch (e) { throw new Error('Некорректный JSON: ' + e.message); }
+  if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('Ожидается JSON-объект');
+  if (p.v !== 1) throw new Error('Неподдерживаемая версия формата: v=' + String(p.v));
+  if (p.type === 'recipe') {
+    if (typeof p.name !== 'string' || !p.name.trim()) throw new Error('Не указано название рецепта');
+    if (!Array.isArray(p.items)) throw new Error('Поле items должно быть массивом'); return p;
+  }
+  if (p.type === 'catalog') { if (!Array.isArray(p.ingredients)) throw new Error('Поле ingredients должно быть массивом'); return p; }
+  throw new Error('Неизвестный тип полезной нагрузки: ' + String(p.type));
+}
+
+/** Map a parsed recipe payload onto the catalog → {recipeDraft, matched, toCreate, errors, warnings}. */
+export function mapRecipeImport(payload, ingredients) {
+  const byName = new Map(ingredients.map((i) => [String(i.name).trim(), i]));
+  const draftItems = [], matched = new Set(), createMap = new Map(), errors = [], warnings = [];
+  for (const t of payload.items ?? []) {
+    if (!Array.isArray(t) || t.length < 4 || typeof t[0] !== 'string' || !t[0].trim()) { errors.push('Позиция с неверным форматом пропущена'); continue; }
+    const name = t[0].trim();
+    if (!okNum(t[1])) { errors.push(`«${name}»: количество не указано или неверно`); continue; }
+    if (t[2] !== 'g' && t[2] !== 'ml' && t[2] !== 'pc') { errors.push(`«${name}»: неизвестная единица «${String(t[2])}»`); continue; }
+    if (t[3] != null && !okNum(t[3])) { errors.push(`«${name}»: неверное значение ккал`); continue; }
+    const ex = byName.get(name);
+    if (!ex) {
+      if (t[3] == null) { errors.push(`«${name}»: не указано ккал — позиция пропущена`); continue; }
+      const mode = t[2] === 'pc' ? 'perPiece' : 'per100g';
+      if (!createMap.has(name)) createMap.set(name, { name, unitMode: mode, kcalPerPiece: t[2] === 'pc' ? t[3] : null, kcalPer100g: t[2] === 'pc' ? null : t[3], nutrients: nutObj(t[4]) });
+      draftItems.push({ name, quantity: t[1], unit: t[2] });
+    } else {
+      matched.add(name);
+      let u = t[2]; const allowed = allowedUnitsFor(ex.unitMode);
+      if (!allowed.includes(u)) { warnings.push(`«${name}»: единица «${u}» заменена на «${allowed[0]}»`); u = allowed[0]; }
+      draftItems.push({ name, quantity: t[1], unit: u });
+    }
+  }
+  return { recipeDraft: { name: payload.name.trim(), items: draftItems, portions: okNum(payload.portions) ? payload.portions : null, cookedWeightG: okNum(payload.weight) ? payload.weight : null, processText: typeof payload.text === 'string' ? payload.text : '' }, matched: [...matched], toCreate: [...createMap.values()], errors, warnings };
+}
+
+/** Map a parsed catalog payload onto the existing catalog → {additions, updates, errors}. */
+export function mapCatalogImport(payload, ingredients) {
+  const byName = new Map(ingredients.map((i) => [String(i.name).trim(), i]));
+  const additionsMap = new Map(), updates = [], errors = [];
+  for (const e of payload.ingredients ?? []) {
+    if (!e || typeof e !== 'object' || typeof e.name !== 'string' || !e.name.trim()) { errors.push('Запись с неверным именем пропущена'); continue; }
+    const name = e.name.trim();
+    if (e.mode !== 'perPiece' && e.mode !== 'per100g') { errors.push(`«${name}»: неизвестный тип «${String(e.mode)}»`); continue; }
+    if (e.kcal != null && !okNum(e.kcal)) { errors.push(`«${name}»: неверное значение ккал`); continue; }
+    const ex = byName.get(name), kcal = okNum(e.kcal) ? e.kcal : null;
+    if (!ex) { if (!additionsMap.has(name)) additionsMap.set(name, { name, unitMode: e.mode, kcalPerPiece: e.mode === 'perPiece' ? kcal : null, kcalPer100g: e.mode === 'per100g' ? kcal : null, nutrients: nutObj(e.n) }); continue; }
+    if (ex.unitMode !== e.mode) { errors.push(`«${name}»: тип единицы отличается от справочника — запись пропущена`); continue; }
+    const patch = {};
+    if (kcal != null) patch[e.mode === 'perPiece' ? 'kcalPerPiece' : 'kcalPer100g'] = kcal;
+    const n = nutObj(e.n); if (n) patch.nutrients = n;
+    if (Object.keys(patch).length) updates.push({ id: ex.id, name, patch });
+  }
+  return { additions: [...additionsMap.values()], updates, errors };
+}
