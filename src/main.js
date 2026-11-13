@@ -22,7 +22,7 @@ const screens = {
   ingredientDetail: (params) => renderIngredientDetail(params.id),
   recipeNew: () => renderRecipeForm(),
   recipeView: (params) => [el("h1", "", `Рецепт ${params.id}`), el("p", "muted", "Экран появится в следующих задачах.")],
-  recipeEdit: (params) => [el("h1", "", `Редактирование ${params.id}`), el("p", "muted", "Экран появится в следующих задачах.")],
+  recipeEdit: (params) => renderRecipeForm(params.id),
   import: placeholder("Импорт из JSON"),
   notFound: () => [el("h1", "", "Маршрут не найден"), el("p", "muted", "Проверьте адрес в строке.")],
 };
