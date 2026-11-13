@@ -71,3 +71,7 @@ a { color: #2f6fed; }
 .share-note.warn { color: #a05a00; }
 .share-copy-status { min-height: 1.4em; margin: 6px 0 0; text-align: right; }
 .share-modal-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+
+/* FT-21: QR scanner overlay (final polish in FT-22) */
+.qr-overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #1c2330; color: #fff; }
+.qr-overlay video { max-width: 96vw; max-height: 52vh; background: #000; }

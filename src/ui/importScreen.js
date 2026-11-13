@@ -6,6 +6,7 @@ import { listIngredients, addIngredient, updateIngredient } from "../data/ingred
 import { addRecipe } from "../data/recipeRepo.js";
 import { parseSharePayload, mapCatalogImport, mapRecipeImport } from "../share/shareFormat.js";
 import { PROMPT_TEXT } from "../share/promptText.js";
+import { openCameraScanner, scanImageFile } from "./qrScanner.js";
 
 /** Navigate to a hash route. @param {string} hash e.g. "#/recipes" */
 function navigate(hash) {
@@ -139,9 +140,36 @@ export function renderImportScreen() {
     } catch (error) { fail(String(error.message ?? error)); }
   }
 
+  /** Put decoded QR text into the textarea and run the parser to show a preview. */
+  function feedText(text) {
+    input.value = text;
+    doParse();
+  }
+
+  const scanBtn = el("button", "", "Сканировать QR");
+  scanBtn.addEventListener("click", () => openCameraScanner(feedText));
+
+  const fileInput = el("input", "");
+  fileInput.type = "file";
+  fileInput.accept = "image/*";
+  fileInput.style.display = "none";
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    scanImageFile(file, (text) => {
+      fileInput.value = ""; // allow re-selecting the same file
+      if (text) feedText(text); else fail("QR-код не найден на изображении.");
+    });
+  });
+
+  const photoBtn = el("button", "", "Загрузить фото QR");
+  photoBtn.addEventListener("click", () => fileInput.click());
+
   const parseBtn = el("button", "", "Разобрать");
   parseBtn.addEventListener("click", doParse);
 
   paint();
-  return [el("h1", "", "Импорт из JSON"), el("p", "muted", "Вставьте JSON рецепта или справочника (формат обмена v1) и нажмите «Разобрать»."), promptHintBlock(), input, el("div", "form-actions", parseBtn), resultSlot];
+  const actions = el("div", "form-actions");
+  actions.append(parseBtn, scanBtn, photoBtn, fileInput);
+  return [el("h1", "", "Импорт из JSON"), el("p", "muted", "Вставьте JSON рецепта или справочника (формат обмена v1) и нажмите «Разобрать»."), promptHintBlock(), input, actions, resultSlot];
 }
