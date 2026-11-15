@@ -47,6 +47,8 @@ a { color: #2f6fed; }
 
 /* FT-14: recipe form, item rows and ingredient picker */
 .recipe-form { max-width: 560px; background: #fff; border: 1px solid #cdd5de; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+/* FT-30: field rows — label left, control right, all fields aligned */
+.recipe-form .form-field { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; column-gap: 12px; }
 .items-table { min-height: 42px; margin-bottom: 12px; }
 .item-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e4e9ef; border-radius: 8px; margin-bottom: 6px; background: #fbfcfd; }
 .item-name { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }

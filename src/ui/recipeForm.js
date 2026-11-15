@@ -179,7 +179,7 @@ export function renderRecipeForm(recipeId) {
   }
 
   const processText = el("textarea", "process-text");
-  processText.rows = 3;
+  processText.rows = 6; // FT-30: process field twice as tall by default
   processText.placeholder = "Описание приготовления…";
   if (existing) processText.value = existing.processText ?? "";
 
