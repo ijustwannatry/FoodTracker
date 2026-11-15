@@ -44,16 +44,17 @@ function assertValidUnitMode(unitMode) {
 }
 
 /**
- * Validate kcal for the active mode; the inactive slot is always forced to null.
+ * Validate kcal for the active mode when present (absent/null is allowed);
+ * the inactive slot is always forced to null.
  * @returns {[number|null, number|null]} [kcalPerPiece, kcalPer100g]
  */
 function normalizeKcal(unitMode, kcalPerPiece, kcalPer100g) {
   if (unitMode === "perPiece") {
-    if (!isValidKcal(kcalPerPiece)) throw new Error("ingredient: kcalPerPiece must be a number >= 0");
-    return [kcalPerPiece, null];
+    if (kcalPerPiece != null && !isValidKcal(kcalPerPiece)) throw new Error("ingredient: kcalPerPiece must be a number >= 0");
+    return [kcalPerPiece ?? null, null];
   }
-  if (!isValidKcal(kcalPer100g)) throw new Error("ingredient: kcalPer100g must be a number >= 0 (water may be 0)");
-  return [null, kcalPer100g];
+  if (kcalPer100g != null && !isValidKcal(kcalPer100g)) throw new Error("ingredient: kcalPer100g must be a number >= 0 (water may be 0)");
+  return [null, kcalPer100g ?? null];
 }
 
 /** Normalize nutrients to null or an object whose values are numbers >= 0 / null; unknown keys are preserved. */
@@ -91,7 +92,7 @@ export function getIngredient(id) {
 
 /**
  * Create an ingredient and persist it. The returned entity carries the generated id.
- * Throws on invalid input (empty name, unknown unitMode, missing/negative kcal for the active mode).
+ * Absent/null kcal is allowed; throws on empty name, unknown unitMode, or invalid kcal value.
  * @param {{name: string, unitMode: "perPiece"|"per100g", kcalPerPiece?: number|null, kcalPer100g?: number|null, nutrients?: object|null}} data
  * @returns {Ingredient}
  */

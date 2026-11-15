@@ -19,10 +19,10 @@ function navigate(hash) { window.location.hash = hash; }
 /** kcal caption for a unit mode. @param {"perPiece"|"per100g"} mode */
 function kcalHint(mode) { return mode === "perPiece" ? "ккал за штуку" : "ккал на 100 г (мл)"; }
 
-/** Parse the kcal input: number >= 0, NaN when empty/invalid. @param {string} value */
+/** Parse an optional kcal input: empty → null, number >= 0 otherwise, NaN when invalid. @param {string} value */
 function parseKcal(value) {
   const text = String(value).trim();
-  if (text === "") return NaN;
+  if (text === "") return null;
   const num = Number(text);
   return isValidKcal(num) ? num : NaN;
 }
@@ -110,7 +110,7 @@ export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Со
 
     const activeMode = pieceRadio.checked ? "perPiece" : "per100g";
     const kcal = parseKcal(kcalInput.value);
-    if (!isValidKcal(kcal)) return showFormError(errorEl, "Калорийность: число >= 0 (ноль допустим).");
+    if (kcal !== null && !isValidKcal(kcal)) return showFormError(errorEl, "Калорийность: число >= 0 (ноль допустим).");
 
     const nutrients = {};
     for (const [key] of NUTRIENT_FIELDS) {
@@ -131,15 +131,21 @@ export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Со
   return form;
 }
 
+/** kcal caption for a catalog row; «ккал не указано» when absent. @param {object} ing */
+function rowKcalText(ing) {
+  const value = ing.unitMode === "perPiece" ? ing.kcalPerPiece : ing.kcalPer100g;
+  if (value == null) return "ккал не указано";
+  return ing.unitMode === "perPiece" ? `${value} ккал/шт` : `${value} ккал/100 г`;
+}
+
 /** One catalog row: name + kcal per unit; click opens the detail card. */
 function ingredientRow(ing) {
-  const kcalText = ing.unitMode === "perPiece" ? `${ing.kcalPerPiece} ккал/шт` : `${ing.kcalPer100g} ккал/100 г`;
   const editBtn = el("button", "", "Изменить");
   editBtn.addEventListener("click", (event) => { event.stopPropagation(); updateScreen(ing.id); });
   const row = el(
     "div",
     "recipe-row",
-    el("div", "recipe-row-info", el("span", "recipe-name", ing.name), el("span", "muted", kcalText)),
+    el("div", "recipe-row-info", el("span", "recipe-name", ing.name), el("span", "muted", rowKcalText(ing))),
     el("div", "recipe-row-actions", editBtn),
   );
   row.addEventListener("click", () => navigate(`#/ingredient/${ing.id}`));

@@ -13,9 +13,11 @@ const NUTRIENT_ROWS = [
 /** Navigate to a hash route. @param {string} hash e.g. "#/ingredients" */
 function navigate(hash) { window.location.hash = hash; }
 
-/** kcal summary line for the unit mode. @param {object} ing ingredient */
+/** kcal summary line for the unit mode; «ккал не указано» when absent. @param {object} ing */
 function kcalText(ing) {
-  return ing.unitMode === "perPiece" ? `${ing.kcalPerPiece} ккал за штуку` : `${ing.kcalPer100g} ккал на 100 г/мл`;
+  const value = ing.unitMode === "perPiece" ? ing.kcalPerPiece : ing.kcalPer100g;
+  if (value == null) return "ккал не указано";
+  return ing.unitMode === "perPiece" ? `${value} ккал за штуку` : `${value} ккал на 100 г/мл`;
 }
 
 /** Nutrients table; absent values shown as «не указано». @param {object|null} nutrients */
