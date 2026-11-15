@@ -3,3 +3,7 @@ dist/
 .opencode/
 *.log
 .DS_Store
+PLAN.md
+AGENTS.md
+PROGRESS.md
+.notify-msg
