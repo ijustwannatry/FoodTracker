@@ -135,6 +135,7 @@ export function renderRecipeForm(recipeId) {
 
   function addItem(ingId, preset = null) {
     const ing = getIngredient(ingId);
+    if (ing && itemsTable.querySelector(`.item-row[data-ingredient-id="${ingId}"]`)) return; // one row per ingredient
     emptyHint.remove();
     if (ing) {
       itemsTable.append(createItemRow(ing, () => {
@@ -143,6 +144,20 @@ export function renderRecipeForm(recipeId) {
     } else {
       itemsTable.append(unknownItemRow());
     }
+  }
+
+  /** Ingredient ids present in the items table, for picker highlighting. @returns {Array<string>} */
+  function selectedIds() {
+    return [...itemsTable.querySelectorAll(".item-row")].map((row) => row.dataset.ingredientId).filter(Boolean);
+  }
+
+  /** Remove an item row via "−"; only while its quantity input is empty (FT-27). @returns {boolean} */
+  function removeItem(ingId) {
+    const row = [...itemsTable.querySelectorAll(".item-row")].find((r) => r.dataset.ingredientId === ingId);
+    if (!row || row.querySelector(".item-qty")?.value.trim() !== "") return false;
+    row.remove();
+    if (!itemsTable.querySelector(".item-row")) itemsTable.append(emptyHint);
+    return true;
   }
 
   if (existing) {
@@ -203,7 +218,7 @@ export function renderRecipeForm(recipeId) {
       "recipe-form",
       el("label", "form-field", "Название", nameInput),
       itemsTable,
-      createIngredientPicker(addItem),
+      createIngredientPicker({ onPick: addItem, getSelectedIds: selectedIds, onRemove: removeItem }),
       el("label", "form-field", "Порции", portionsInput),
       el("label", "form-field", "Готовое блюдо, г", weightInput),
       el("label", "form-field", "Приготовление", processText),

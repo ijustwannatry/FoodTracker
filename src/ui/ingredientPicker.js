@@ -16,37 +16,53 @@ function kcalText(ing) {
   return `${value} ${kcalHint(ing.unitMode)}`;
 }
 
-/** One search-result row. Click selects the ingredient and calls onPick with its id. */
-function pickerRow(ing, onPick) {
-  const row = el(
+/** One search-result row with a "+"/"−" toggle button. @param {boolean} added true if the ingredient is in the recipe */
+function pickerRow(ing, added, onToggle) {
+  const toggle = el("button", "picker-toggle", added ? "−" : "+");
+  toggle.title = added ? "Убрать из рецепта" : "Добавить в рецепт";
+  toggle.addEventListener("click", () => onToggle(ing.id, added));
+  return el(
     "div",
-    "picker-row recipe-row",
+    added ? "picker-row recipe-row picker-added" : "picker-row recipe-row",
     el("div", "recipe-row-info", el("span", "recipe-name", ing.name), el("span", "muted", kcalText(ing))),
+    toggle,
   );
-  row.addEventListener("click", () => onPick(ing.id));
-  return row;
 }
 
 /**
- * Build the ingredient picker widget.
- * @param {(ingredientId: string) => void} onPick called with the selected or newly created ingredient id
- * @returns {HTMLElement} root node to embed into a recipe form row (FT-14 consumes it)
+ * Build the ingredient picker widget with per-row "+"/"−" toggles and highlight (FT-27).
+ * @param {{onPick: (ingredientId: string) => void, getSelectedIds: () => Iterable<string>, onRemove: (ingredientId: string) => boolean}} api
+ *   onPick adds an item row; getSelectedIds lists ingredients already in the recipe form;
+ *   onRemove deletes a row whose quantity is empty and returns true when it did.
+ * @returns {HTMLElement} root node to embed into a recipe form (FT-14 consumes it)
  */
-export function createIngredientPicker(onPick) {
+export function createIngredientPicker(api) {
   const searchInput = el("input", "picker-search");
   searchInput.type = "search";
   searchInput.placeholder = "Поиск ингредиента…";
 
   const listNode = el("div", "picker-list");
 
-  /** Re-render matches for the current query (flat nodes, never a nested array). */
+  /** Add an ingredient to the recipe form, then re-render toggle states. @param {string} id */
+  function pick(id) {
+    api.onPick(id);
+    refresh();
+  }
+
+  /** Remove via "−"; the form only removes rows with an empty quantity (FT-27). @param {string} id */
+  function remove(id) {
+    if (api.onRemove(id)) refresh();
+  }
+
+  /** Re-render matches with "+"/"−" state and highlight for ingredients already in the recipe. */
   function refresh() {
+    const selected = new Set(api.getSelectedIds());
     const query = searchInput.value.trim().toLowerCase();
     const matches = listIngredients().filter((ing) => ing.name.toLowerCase().includes(query));
     if (matches.length === 0) {
       render(listNode, el("p", "muted", "Ничего не найдено — добавьте новый."));
     } else {
-      render(listNode, ...matches.map((ing) => pickerRow(ing, onPick)));
+      render(listNode, ...matches.map((ing) => pickerRow(ing, selected.has(ing.id), (id, added) => (added ? remove(id) : pick(id)))));
     }
   }
 
@@ -62,7 +78,7 @@ export function createIngredientPicker(onPick) {
       addWrap.append(
         createIngredientForm({}, (data) => {
           const created = addIngredient(data);
-          onPick(created.id);
+          pick(created.id);
         }, "Добавить и выбрать"),
       );
       formBuilt = true;
