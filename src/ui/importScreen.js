@@ -38,22 +38,8 @@ function errorLines(messages) {
   return messages.map((message) => el("p", "form-error", message));
 }
 
-/** Collapsible hint block with the canonical LLM prompt and a copy button. @returns {HTMLElement} */
-function promptHintBlock() {
-  const status = el("p", "muted");
-  const copyBtn = el("button", "", "Копировать промпт");
-  copyBtn.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(PROMPT_TEXT);
-      status.textContent = "Промпт скопирован в буфер обмена.";
-    } catch (error) {
-      status.textContent = "Не удалось скопировать: буфер обмена доступен только на localhost или HTTPS.";
-    }
-  });
-  const details = el("details", "");
-  details.append(el("summary", "", "Как получить JSON из нейросети"), el("pre", "muted", PROMPT_TEXT), copyBtn, status);
-  return details;
-}
+/** Verbatim import instruction (FT-34): must match PLAN.md word for word. */
+const IMPORT_INSTRUCTION = `Как получить JSON из нейросети: Скопируйте промпт ниже нажав кнопку "Копировать промпт", вставьте в любую нейросеть и запишите свой рецепт. Скопируйте ответ нейросети и вставьте в окно ввода под кнопкой "Копировать промпт" и Нажмите кнопку "Разобрать". Другой способ - сканируйте/загрузите QR-код рецепта`;
 
 /** Render the import screen. @returns {Node[]} nodes for #app */
 export function renderImportScreen() {
@@ -146,6 +132,22 @@ export function renderImportScreen() {
     doParse();
   }
 
+  const backBtn = el("button", "", "Назад");
+  backBtn.addEventListener("click", () => navigate("#/recipes"));
+
+  const copyStatus = el("p", "muted");
+  copyStatus.style.display = "none";
+  const copyBtn = el("button", "", "Копировать промпт");
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(PROMPT_TEXT);
+      copyStatus.textContent = "Промпт скопирован в буфер обмена.";
+    } catch (error) {
+      copyStatus.textContent = "Не удалось скопировать: буфер обмена доступен только на localhost или HTTPS.";
+    }
+    copyStatus.style.display = "";
+  });
+
   const scanBtn = el("button", "", "Сканировать QR");
   scanBtn.addEventListener("click", () => openCameraScanner(feedText));
 
@@ -169,7 +171,15 @@ export function renderImportScreen() {
   parseBtn.addEventListener("click", doParse);
 
   paint();
-  const actions = el("div", "form-actions");
-  actions.append(parseBtn, scanBtn, photoBtn, fileInput);
-  return [el("h1", "", "Импорт из JSON"), el("p", "muted", "Вставьте JSON рецепта или справочника (формат обмена v1) и нажмите «Разобрать»."), promptHintBlock(), input, actions, resultSlot];
+  return [
+    el("h1", "", "Импорт из JSON"),
+    el("div", "screen-actions", backBtn),
+    el("p", "muted", IMPORT_INSTRUCTION),
+    copyBtn,
+    copyStatus,
+    input,
+    el("div", "form-actions", parseBtn),
+    el("div", "form-actions", scanBtn, photoBtn, fileInput),
+    resultSlot
+  ];
 }
