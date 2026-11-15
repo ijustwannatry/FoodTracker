@@ -1,10 +1,11 @@
 // Recipe form (FT-14 + FT-15): item table, validation, saving and edit mode.
 
-import { el } from "./dom.js";
+import { el, clear } from "./dom.js";
 import { allowedUnitsFor } from "../domain/units.js";
 import { isValidQuantity } from "../domain/validation.js";
 import { getIngredient } from "../data/ingredientRepo.js";
 import { getRecipe, addRecipe, updateRecipe } from "../data/recipeRepo.js";
+import { processPhotoFile, StorageLimitError } from "../data/photo.js";
 import { createIngredientPicker } from "./ingredientPicker.js";
 
 /** Display labels for unit codes (UI only; domain uses g/ml/pc). */
@@ -129,6 +130,49 @@ export function renderRecipeForm(recipeId) {
   nameInput.placeholder = "Название рецепта";
   if (existing) nameInput.value = existing.name;
 
+  // FT-32: recipe photo — add/replace/delete before save; kept in memory here.
+  let photo = existing ? (existing.photo ?? null) : null;
+
+  const fileInput = el("input", "recipe-photo-input");
+  fileInput.type = "file";
+  fileInput.accept = "image/*";
+  fileInput.hidden = true;
+
+  const photoContent = el("div", "recipe-photo-content");
+
+  function renderPhotoRow() {
+    clear(photoContent);
+    if (!photo) {
+      const addBtn = el("button", "", "Добавить фото");
+      addBtn.addEventListener("click", () => fileInput.click());
+      photoContent.append(addBtn);
+      return;
+    }
+    const img = el("img", "recipe-photo-preview");
+    img.src = photo.full;
+    img.alt = "Фото блюда";
+    const replaceBtn = el("button", "", "Заменить фото");
+    replaceBtn.addEventListener("click", () => fileInput.click());
+    const deleteBtn = el("button", "", "Удалить фото");
+    deleteBtn.addEventListener("click", () => { photo = null; renderPhotoRow(); });
+    photoContent.append(img, replaceBtn, deleteBtn);
+  }
+
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    fileInput.value = "";
+    try {
+      photo = await processPhotoFile(file);
+    } catch (err) {
+      showError(`Не удалось обработать фото: ${err.message}`);
+      return;
+    }
+    renderPhotoRow();
+  });
+
+  renderPhotoRow();
+
   const emptyHint = el("p", "muted item-empty", "Позиций пока нет — выберите ингредиент ниже.");
   const itemsTable = el("div", "items-table");
   if (!existing || existing.items.length === 0) itemsTable.append(emptyHint);
@@ -212,10 +256,11 @@ export function renderRecipeForm(recipeId) {
     const weight = readOptionalNumber(weightInput, "Готовое блюдо, г");
     if (weight.error) return showError(weight.error);
     try {
-      if (editing) updateRecipe(recipeId, { name, items, portions: portions.value, cookedWeightG: weight.value, processText: processText.value });
-      else addRecipe({ name, items, portions: portions.value, cookedWeightG: weight.value, processText: processText.value });
+      if (editing) updateRecipe(recipeId, { name, items, portions: portions.value, cookedWeightG: weight.value, processText: processText.value, photo });
+      else addRecipe({ name, items, portions: portions.value, cookedWeightG: weight.value, processText: processText.value, photo });
     } catch (err) {
-      return showError(`Не удалось сохранить рецепт: ${err.message}`);
+      const message = err instanceof StorageLimitError ? "Хранилище почти заполнено — фото не сохранено." : `Не удалось сохранить рецепт: ${err.message}`;
+      return showError(message);
     }
     navigate("#/recipes");
   }
@@ -231,6 +276,7 @@ export function renderRecipeForm(recipeId) {
       "div",
       "recipe-form",
       el("label", "form-field", "Название", nameInput),
+      el("div", "form-field recipe-photo-row", el("span", "", "Фото"), fileInput, photoContent),
       itemsTable,
       createIngredientPicker({ onPick: addItem, getSelectedIds: selectedIds, onRemove: removeItem, isQuantityFilled, forceRemove }),
       el("label", "form-field", "Порции", portionsInput),

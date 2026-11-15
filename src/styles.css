@@ -89,3 +89,11 @@ a { color: #2f6fed; }
 .confirm-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .btn-danger { background: #b3261e; border-color: #b3261e; }
 .eye-btn { flex-shrink: 0; width: 34px; padding: 6px 0; font-size: 0.95rem; line-height: 1; background: #fff; color: #38424e; border-color: #cdd5de; }
+
+/* FT-32: recipe photo in form, view and list */
+.recipe-photo-content { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.recipe-photo-preview { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid #cdd5de; }
+.recipe-photo { margin-bottom: 12px; }
+.recipe-photo-full { display: block; max-width: 320px; width: 100%; height: auto; border-radius: 8px; margin-bottom: 8px; }
+.recipe-photo-actions { display: flex; gap: 8px; }
+.recipe-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; align-self: center; flex-shrink: 0; }

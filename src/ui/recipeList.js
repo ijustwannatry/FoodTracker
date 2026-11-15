@@ -27,10 +27,18 @@ function recipeRow(recipe, byId) {
   const editBtn = el("button", "", "Изменить");
   editBtn.addEventListener("click", () => navigate(`#/recipe/${recipe.id}/edit`));
 
+  const info = [el("span", "recipe-name", recipe.name), el("span", "muted", `${total} kcal`)];
+  if (recipe.photo) { // FT-32: thumbnail next to the name
+    const thumb = el("img", "recipe-thumb");
+    thumb.src = recipe.photo.thumb;
+    thumb.alt = "";
+    info.unshift(thumb);
+  }
+
   return el(
     "div",
     "recipe-row",
-    el("div", "recipe-row-info", el("span", "recipe-name", recipe.name), el("span", "muted", `${total} kcal`)),
+    el("div", "recipe-row-info", ...info),
     el("div", "recipe-row-actions", openBtn, editBtn),
   );
 }

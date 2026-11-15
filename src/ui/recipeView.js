@@ -1,10 +1,11 @@
 // Recipe view screen (route #/recipe/{id}): composition and process, with kcal
 // totals recomputed on every open from the current ingredient data.
 
-import { el } from "./dom.js";
-import { getRecipe } from "../data/recipeRepo.js";
+import { el, clear } from "./dom.js";
+import { getRecipe, updateRecipe } from "../data/recipeRepo.js";
 import { listIngredients } from "../data/ingredientRepo.js";
 import { ceilUp, itemKcal, kcalPer100g, kcalPerServing, recipeTotalKcal } from "../domain/calculations.js";
+import { processPhotoFile, StorageLimitError } from "../data/photo.js";
 import { openShareModal } from "./shareModal.js";
 import { serializeRecipeShare } from "../share/shareFormat.js";
 
@@ -57,6 +58,72 @@ export function renderRecipeView(id) {
   const total = recipeTotalKcal(recipe, byId);
 
   const nodes = [el("h1", "", recipe.name)];
+
+  // FT-32: full photo with add / replace / delete controls (persisted immediately).
+  const fileInput = el("input", "recipe-photo-input");
+  fileInput.type = "file";
+  fileInput.accept = "image/*";
+  fileInput.hidden = true;
+
+  let photo = recipe.photo ?? null;
+  const errorLine = el("p", "form-error");
+  const photoBlock = el("div", "recipe-photo");
+
+  function setPhotoError(message) {
+    errorLine.textContent = message;
+    errorLine.style.display = message ? "" : "none";
+  }
+
+  async function pickPhoto() {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    let next = null;
+    try {
+      next = await processPhotoFile(file);
+      const updated = updateRecipe(id, { photo: next });
+      setPhotoError(updated ? "" : "Рецепт не найден.");
+      if (updated) photo = next;
+    } catch (err) {
+      setPhotoError(err instanceof StorageLimitError ? "Хранилище почти заполнено — фото не сохранено." : `Не удалось обработать фото: ${err.message}`);
+    } finally {
+      fileInput.value = "";
+      renderPhoto();
+    }
+  }
+
+  function removePhoto() {
+    try {
+      const updated = updateRecipe(id, { photo: null });
+      if (updated) photo = null;
+      setPhotoError(updated ? "" : "Рецепт не найден.");
+    } catch (err) {
+      setPhotoError(`Не удалось удалить фото: ${err.message}`);
+    } finally {
+      renderPhoto();
+    }
+  }
+
+  function renderPhoto() {
+    clear(photoBlock);
+    if (photo) {
+      const img = el("img", "recipe-photo-full");
+      img.src = photo.full;
+      img.alt = `Фото блюда «${recipe.name}»`;
+      const replaceBtn = el("button", "", "Заменить фото");
+      replaceBtn.addEventListener("click", () => fileInput.click());
+      const deleteBtn = el("button", "", "Удалить фото");
+      deleteBtn.addEventListener("click", removePhoto);
+      photoBlock.append(img, el("div", "recipe-photo-actions", replaceBtn, deleteBtn), errorLine, fileInput);
+    } else {
+      const addBtn = el("button", "", "Добавить фото");
+      addBtn.addEventListener("click", () => fileInput.click());
+      photoBlock.append(addBtn, errorLine, fileInput);
+    }
+  }
+
+  fileInput.addEventListener("change", pickPhoto);
+  renderPhoto();
+  nodes.push(photoBlock);
 
   // Portion / cooked weight fields are shown only with a positive value.
   if (recipe.portions !== null && recipe.portions > 0) {
