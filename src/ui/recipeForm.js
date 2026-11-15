@@ -160,6 +160,20 @@ export function renderRecipeForm(recipeId) {
     return true;
   }
 
+  /** Whether the item row's quantity input is filled in (FT-28). @param {string} ingId */
+  function isQuantityFilled(ingId) {
+    const row = [...itemsTable.querySelectorAll(".item-row")].find((r) => r.dataset.ingredientId === ingId);
+    return Boolean(row && row.querySelector(".item-qty")?.value.trim() !== "");
+  }
+
+  /** Remove an item row unconditionally, after the warning modal confirms (FT-28). @param {string} ingId */
+  function forceRemove(ingId) {
+    const row = [...itemsTable.querySelectorAll(".item-row")].find((r) => r.dataset.ingredientId === ingId);
+    if (!row) return;
+    row.remove();
+    if (!itemsTable.querySelector(".item-row")) itemsTable.append(emptyHint);
+  }
+
   if (existing) {
     for (const item of existing.items) addItem(item.ingredientId, { quantity: item.quantity, unit: item.unit });
   }
@@ -218,7 +232,7 @@ export function renderRecipeForm(recipeId) {
       "recipe-form",
       el("label", "form-field", "Название", nameInput),
       itemsTable,
-      createIngredientPicker({ onPick: addItem, getSelectedIds: selectedIds, onRemove: removeItem }),
+      createIngredientPicker({ onPick: addItem, getSelectedIds: selectedIds, onRemove: removeItem, isQuantityFilled, forceRemove }),
       el("label", "form-field", "Порции", portionsInput),
       el("label", "form-field", "Готовое блюдо, г", weightInput),
       el("label", "form-field", "Приготовление", processText),

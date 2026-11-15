@@ -3,6 +3,8 @@
 import { el, render } from "./dom.js";
 import { getIngredient, updateIngredient } from "../data/ingredientRepo.js";
 import { createIngredientForm } from "./ingredientCatalog.js";
+import { serializeCatalogShare } from "../share/shareFormat.js";
+import { openShareModal } from "./shareModal.js";
 
 const NUTRIENT_ROWS = [
   ["protein", "Белки"],
@@ -38,13 +40,16 @@ function updateScreen(id, editing = false) {
 function viewMode(ing) {
   const editBtn = el("button", "", "Редактировать");
   editBtn.addEventListener("click", () => updateScreen(ing.id, true));
+  // Single-ingredient catalog payload (AGENTS.md §12); the share modal provides QR + copy button.
+  const exportBtn = el("button", "", "Экспорт JSON");
+  exportBtn.addEventListener("click", () => openShareModal(`Ингредиент: ${ing.name}`, serializeCatalogShare([ing])));
   const backBtn = el("button", "", "Назад к справочнику");
   backBtn.addEventListener("click", () => navigate("#/ingredients"));
   return [
     el("h1", "", ing.name),
     el("p", "muted", `${ing.unitMode === "perPiece" ? "Штучный ингредиент" : "На 100 г/мл"} · ${kcalText(ing)}`),
     nutrientTable(ing.nutrients),
-    el("div", "screen-actions", editBtn, backBtn),
+    el("div", "screen-actions", editBtn, exportBtn, backBtn),
   ];
 }
 

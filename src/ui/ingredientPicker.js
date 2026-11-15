@@ -3,6 +3,7 @@
 import { el, render } from "./dom.js";
 import { listIngredients, addIngredient } from "../data/ingredientRepo.js";
 import { createIngredientForm } from "./ingredientCatalog.js";
+import { openConfirmModal } from "./warningModal.js";
 
 /** kcal caption for a unit mode. @param {"perPiece"|"per100g"} mode */
 function kcalHint(mode) {
@@ -16,24 +17,30 @@ function kcalText(ing) {
   return `${value} ${kcalHint(ing.unitMode)}`;
 }
 
-/** One search-result row with a "+"/"−" toggle button. @param {boolean} added true if the ingredient is in the recipe */
+/** One search-result row: a "+"/"−" toggle and an eye button opening the ingredient card. @param {boolean} added true if the ingredient is in the recipe */
 function pickerRow(ing, added, onToggle) {
   const toggle = el("button", "picker-toggle", added ? "−" : "+");
   toggle.title = added ? "Убрать из рецепта" : "Добавить в рецепт";
   toggle.addEventListener("click", () => onToggle(ing.id, added));
+  const eye = el("button", "eye-btn", "👁");
+  eye.title = "Открыть карточку ингредиента";
+  eye.addEventListener("click", () => { window.location.hash = `#/ingredient/${ing.id}`; });
   return el(
     "div",
     added ? "picker-row recipe-row picker-added" : "picker-row recipe-row",
     el("div", "recipe-row-info", el("span", "recipe-name", ing.name), el("span", "muted", kcalText(ing))),
     toggle,
+    eye,
   );
 }
 
 /**
  * Build the ingredient picker widget with per-row "+"/"−" toggles and highlight (FT-27).
- * @param {{onPick: (ingredientId: string) => void, getSelectedIds: () => Iterable<string>, onRemove: (ingredientId: string) => boolean}} api
+ * @param {{onPick: (ingredientId: string) => void, getSelectedIds: () => Iterable<string>, onRemove: (ingredientId: string) => boolean, isQuantityFilled: (ingredientId: string) => boolean, forceRemove: (ingredientId: string) => void}} api
  *   onPick adds an item row; getSelectedIds lists ingredients already in the recipe form;
- *   onRemove deletes a row whose quantity is empty and returns true when it did.
+ *   onRemove deletes a row whose quantity is empty and returns true when it did;
+ *   isQuantityFilled reports whether a filled quantity blocks silent removal (FT-28);
+ *   forceRemove deletes a row unconditionally after the warning modal confirms.
  * @returns {HTMLElement} root node to embed into a recipe form (FT-14 consumes it)
  */
 export function createIngredientPicker(api) {
@@ -49,9 +56,14 @@ export function createIngredientPicker(api) {
     refresh();
   }
 
-  /** Remove via "−"; the form only removes rows with an empty quantity (FT-27). @param {string} id */
+  /** Remove via "−": silent while the quantity is empty; a warning modal when it is filled (FT-28). @param {string} id */
   function remove(id) {
-    if (api.onRemove(id)) refresh();
+    if (api.onRemove(id)) return refresh();
+    if (!api.isQuantityFilled(id)) return; // row gone or quantity cleared — nothing to warn about
+    openConfirmModal("Вы пытаетесь удалить используемый продукт", [
+      { label: "Удалить", className: "btn-danger", onClick: () => { api.forceRemove(id); refresh(); } },
+      { label: "Оставить" },
+    ]);
   }
 
   /** Re-render matches with "+"/"−" state and highlight for ingredients already in the recipe. */

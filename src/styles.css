@@ -80,3 +80,10 @@ a { color: #2f6fed; }
 .qr-overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #1c2330; color: #fff; }
 .qr-overlay video { max-width: 96vw; max-height: 52vh; border-radius: 8px; background: #000; }
 .qr-overlay .muted { color: rgba(255, 255, 255, 0.7); }
+
+/* FT-28: warning confirm modal, red/blue buttons and picker eye button */
+.confirm-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(28, 35, 48, 0.5); }
+.confirm-modal-content { width: calc(100% - 32px); max-width: 420px; background: #fff; border-radius: 8px; padding: 20px; }
+.confirm-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.btn-danger { background: #b3261e; border-color: #b3261e; }
+.eye-btn { flex-shrink: 0; width: 34px; padding: 6px 0; font-size: 0.95rem; line-height: 1; background: #fff; color: #38424e; border-color: #cdd5de; }
