@@ -34,13 +34,14 @@ function itemRow(item, ingredient) {
   );
 }
 
-/** Metric line: per serving or per 100 g; weight has priority when both are set. */
-function metricLine(total, portions, cookedWeightG) {
-  const per100 = kcalPer100g(total, cookedWeightG);
-  if (per100 !== null) return el("p", "recipe-metric", `Ккал на 100 г: ${per100}`);
+/** Metric lines: kcal per serving when portions > 0 and/or kcal per 100 g when weight > 0 (both shown together). */
+function metricLines(total, portions, cookedWeightG) {
+  const lines = [];
   const perServing = kcalPerServing(total, portions);
-  if (perServing !== null) return el("p", "recipe-metric", `Ккал на порцию: ${perServing}`);
-  return null;
+  if (perServing !== null) lines.push(el("p", "recipe-metric", `Ккал на порцию: ${perServing}`));
+  const per100 = kcalPer100g(total, cookedWeightG);
+  if (per100 !== null) lines.push(el("p", "recipe-metric", `Ккал на 100 г: ${per100}`));
+  return lines;
 }
 
 /** Render the recipe view screen. @param {string} id recipe id from the route */
@@ -67,8 +68,7 @@ export function renderRecipeView(id) {
 
   nodes.push(el("p", "recipe-total", `Итого: ${ceilUp(total)} ккал`));
 
-  const metric = metricLine(total, recipe.portions, recipe.cookedWeightG);
-  if (metric) nodes.push(metric);
+  nodes.push(...metricLines(total, recipe.portions, recipe.cookedWeightG));
 
   if (recipe.items.length > 0) {
     nodes.push(el("h2", "", "Состав"), ...recipe.items.map((item) => itemRow(item, byId[item.ingredientId])));
