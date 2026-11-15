@@ -3,6 +3,7 @@
 // totals are always computed from ingredients on read.
 
 import { storage } from "./storage.js";
+import { assertPhotoFits } from "./photo.js";
 import { isValidQuantity } from "../domain/validation.js";
 import { UNITS } from "../domain/units.js";
 
@@ -24,6 +25,7 @@ const ALLOWED_UNITS = Object.values(UNITS); // ["g", "ml", "pc"]
  * @property {number|null} portions - >= 0, or null when unset
  * @property {number|null} cookedWeightG - grams of finished dish, >= 0, or null
  * @property {string} processText - cooking instructions
+ * @property {{full: string, thumb: string}|null} photo - JPEG dataURL pair, or null when absent
  * @property {number} createdAt - ms timestamp
  * @property {number} updatedAt - ms timestamp
  */
@@ -84,6 +86,20 @@ function normalizeName(name, label = "name") {
   return result;
 }
 
+/** @returns {boolean} true when the value is a base64 JPEG dataURL */
+function isJpegDataUrl(value) {
+  return typeof value === "string" && value.startsWith("data:image/jpeg;base64,");
+}
+
+/** Validate the optional photo payload: both full and thumb must be JPEG dataURLs. */
+function normalizePhoto(photo) {
+  if (photo === undefined || photo === null) return null;
+  if (!isJpegDataUrl(photo.full) || !isJpegDataUrl(photo.thumb)) {
+    throw new Error("recipe: photo must be {full, thumb} JPEG dataURLs");
+  }
+  return { full: photo.full, thumb: photo.thumb };
+}
+
 /**
  * List all recipes in storage order.
  * @returns {Recipe[]}
@@ -104,7 +120,7 @@ export function getRecipe(id) {
 /**
  * Create a recipe and persist it. The returned entity carries the generated id
  * and createdAt/updatedAt timestamps. Throws on invalid input (empty name, bad items).
- * @param {{name: string, items?: RecipeItem[], portions?: number|null, cookedWeightG?: number|null, processText?: string}} data
+ * @param {{name: string, items?: RecipeItem[], portions?: number|null, cookedWeightG?: number|null, processText?: string, photo?: {full: string, thumb: string}|null}} data
  * @returns {Recipe}
  */
 export function addRecipe(data) {
@@ -115,9 +131,11 @@ export function addRecipe(data) {
   const portions = normalizeOptionalNumber(data.portions, "portions");
   const cookedWeightG = normalizeOptionalNumber(data.cookedWeightG, "cookedWeightG");
   const processText = typeof data.processText === "string" ? data.processText : "";
+  const photo = normalizePhoto(data.photo);
+  if (photo) assertPhotoFits(photo);
 
   const now = Date.now();
-  const recipe = { id: generateRecipeId(), name, items, portions, cookedWeightG, processText, createdAt: now, updatedAt: now };
+  const recipe = { id: generateRecipeId(), name, items, portions, cookedWeightG, processText, photo, createdAt: now, updatedAt: now };
 
   const list = loadAll();
   list.push(recipe);
@@ -129,7 +147,7 @@ export function addRecipe(data) {
  * Update an existing recipe. Only known fields are applied and re-validated after merging;
  * updatedAt is refreshed.
  * @param {string} id
- * @param {{name?: string, items?: RecipeItem[], portions?: number|null, cookedWeightG?: number|null, processText?: string}} patch
+ * @param {{name?: string, items?: RecipeItem[], portions?: number|null, cookedWeightG?: number|null, processText?: string, photo?: {full: string, thumb: string}|null}} patch
  * @returns {Recipe|null} updated entity, or null when the id is not found; throws on invalid values
  */
 export function updateRecipe(id, patch = {}) {
@@ -144,8 +162,11 @@ export function updateRecipe(id, patch = {}) {
   const portions = "portions" in patch ? normalizeOptionalNumber(patch.portions, "portions") : current.portions;
   const cookedWeightG = "cookedWeightG" in patch ? normalizeOptionalNumber(patch.cookedWeightG, "cookedWeightG") : current.cookedWeightG;
   const processText = "processText" in patch ? (typeof patch.processText === "string" ? patch.processText : "") : current.processText;
+  const hasNewPhoto = "photo" in patch;
+  const photo = hasNewPhoto ? normalizePhoto(patch.photo) : (current.photo ?? null);
+  if (hasNewPhoto && photo) assertPhotoFits(photo);
 
-  const updated = { ...current, name, items, portions, cookedWeightG, processText, updatedAt: Date.now() };
+  const updated = { ...current, name, items, portions, cookedWeightG, processText, photo, updatedAt: Date.now() };
   list[index] = updated;
   saveAll(list);
   return updated;
