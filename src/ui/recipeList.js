@@ -19,13 +19,9 @@ function navigate(hash) {
   window.location.hash = hash;
 }
 
-/** One compact row: name + total kcal, "Открыть"/"Изменить" actions. */
+/** One compact row — the whole row is a button that opens the recipe (FT-33). */
 function recipeRow(recipe, byId) {
   const total = ceilUp(recipeTotalKcal(recipe, byId));
-  const openBtn = el("button", "", "Открыть");
-  openBtn.addEventListener("click", () => navigate(`#/recipe/${recipe.id}`));
-  const editBtn = el("button", "", "Изменить");
-  editBtn.addEventListener("click", () => navigate(`#/recipe/${recipe.id}/edit`));
 
   const info = [el("span", "recipe-name", recipe.name), el("span", "muted", `${total} kcal`)];
   if (recipe.photo) { // FT-32: thumbnail next to the name
@@ -35,12 +31,9 @@ function recipeRow(recipe, byId) {
     info.unshift(thumb);
   }
 
-  return el(
-    "div",
-    "recipe-row",
-    el("div", "recipe-row-info", ...info),
-    el("div", "recipe-row-actions", openBtn, editBtn),
-  );
+  const row = el("button", "recipe-row", el("span", "recipe-row-info", ...info));
+  row.addEventListener("click", () => navigate(`#/recipe/${recipe.id}`));
+  return row;
 }
 
 /** Empty state shown when there are no recipes yet. */

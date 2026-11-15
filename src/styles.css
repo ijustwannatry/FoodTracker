@@ -28,7 +28,7 @@ a { color: #2f6fed; }
 
 /* FT-10: recipe list rows and actions */
 .screen-actions { display: flex; gap: 8px; margin: 12px 0 16px; }
-.recipe-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #fff; border: 1px solid #cdd5de; border-radius: 8px; margin-bottom: 8px; }
+.recipe-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #fff; color: inherit; border: 1px solid #cdd5de; border-radius: 8px; margin-bottom: 8px; }
 .recipe-row-info { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .recipe-name { font-weight: 600; overflow-wrap: anywhere; }
 .empty-state { padding: 16px; background: #fff; border: 1px dashed #cdd5de; border-radius: 8px; text-align: center; margin-bottom: 16px; }
