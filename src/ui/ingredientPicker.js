@@ -97,9 +97,11 @@ export function createIngredientPicker(api) {
     if (!formBuilt) {
       addWrap.append(
         createIngredientForm({}, (data) => {
-          const created = addIngredient(data);
-          pick(created.id);
-          resetInlineForm(); // FT-39: hide and clear after a successful add
+          try {
+            const created = addIngredient(data);
+            pick(created.id);
+            resetInlineForm(); // FT-39: hide and clear after a successful add
+          } catch (error) { return error.message; } // FT-40: duplicate name stays in the open form with an inline error
         }, "Добавить и выбрать"),
       );
       formBuilt = true;

@@ -57,6 +57,16 @@ function normalizeKcal(unitMode, kcalPerPiece, kcalPer100g) {
   return [null, kcalPer100g ?? null];
 }
 
+/** Duplicate-name error text (AGENTS.md §2), shown by the UI forms on rejection. */
+const DUP_NAME_MESSAGE = "Ингредиент с таким названием уже есть в справочнике";
+
+/** Find an ingredient whose trimmed lowercased name equals the given one, skipping skipId (self). @returns {Ingredient|null} */
+function findNameCollision(list, name, skipId = null) {
+  const target = String(name).trim().toLowerCase();
+  if (target === "") return null;
+  return list.find((item) => item.id !== skipId && item.name.trim().toLowerCase() === target) ?? null;
+}
+
 /** Normalize nutrients to null or an object whose values are numbers >= 0 / null; unknown keys are preserved. */
 function normalizeNutrients(nutrients) {
   if (nutrients === undefined || nutrients === null) return null;
@@ -92,7 +102,8 @@ export function getIngredient(id) {
 
 /**
  * Create an ingredient and persist it. The returned entity carries the generated id.
- * Absent/null kcal is allowed; throws on empty name, unknown unitMode, or invalid kcal value.
+ * Absent/null kcal is allowed; throws on empty name, unknown unitMode, invalid kcal value,
+ * or a duplicate name (trim + case-insensitive against existing ingredients).
  * @param {{name: string, unitMode: "perPiece"|"per100g", kcalPerPiece?: number|null, kcalPer100g?: number|null, nutrients?: object|null}} data
  * @returns {Ingredient}
  */
@@ -102,12 +113,14 @@ export function addIngredient(data) {
   const name = (typeof data.name === "string" ? data.name : "").trim();
   if (name === "") throw new Error("ingredient: name must be a non-empty string");
 
+  const list = loadAll();
+  if (findNameCollision(list, name)) throw new Error(DUP_NAME_MESSAGE);
+
   assertValidUnitMode(data.unitMode);
   const [kcalPerPiece, kcalPer100g] = normalizeKcal(data.unitMode, data.kcalPerPiece, data.kcalPer100g);
   const nutrients = normalizeNutrients(data.nutrients);
 
   const ingredient = { id: generateIngredientId(), name, unitMode: data.unitMode, kcalPerPiece, kcalPer100g, nutrients };
-  const list = loadAll();
   list.push(ingredient);
   saveAll(list);
   return ingredient;
@@ -115,7 +128,8 @@ export function addIngredient(data) {
 
 /**
  * Update an existing ingredient. Only known fields are applied; the kcal slot of
- * the inactive mode is forced to null after merging.
+ * the inactive mode is forced to null after merging. Renaming to a name already taken by
+ * another ingredient (trim + case-insensitive) is rejected; non-name edits always pass.
  * @param {string} id
  * @param {{name?: string, unitMode?: "perPiece"|"per100g", kcalPerPiece?: number|null, kcalPer100g?: number|null, nutrients?: object|null}} patch
  * @returns {Ingredient|null} updated entity, or null when the id is not found; throws on invalid values
@@ -129,6 +143,7 @@ export function updateIngredient(id, patch = {}) {
 
   const name = "name" in patch ? (typeof patch.name === "string" ? patch.name.trim() : "") : current.name;
   if (name === "") throw new Error("ingredient: name must be a non-empty string");
+  if (name !== current.name && findNameCollision(list, name, id)) throw new Error(DUP_NAME_MESSAGE);
 
   const unitMode = "unitMode" in patch ? patch.unitMode : current.unitMode;
   assertValidUnitMode(unitMode);

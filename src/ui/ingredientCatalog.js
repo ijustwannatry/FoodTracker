@@ -57,7 +57,7 @@ function field(caption, input) {
 /**
  * Build the ingredient add/edit form (shared with FT-12 detail card).
  * @param {{name?: string, unitMode?: "perPiece"|"per100g", kcalPerPiece?: number|null, kcalPer100g?: number|null, nutrients?: object|null}} initial values; {} for add mode
- * @param {(data: {name: string, unitMode: "perPiece"|"per100g", kcalPerPiece: number|null, kcalPer100g: number|null, nutrients: object|null}) => void} onSubmit called with parsed validated data
+ * @param {(data: {name: string, unitMode: "perPiece"|"per100g", kcalPerPiece: number|null, kcalPer100g: number|null, nutrients: object|null}) => (string|undefined)} onSubmit called with parsed validated data; returning a string shows it as the inline form error
  * @param {string} [submitLabel] submit button text (default «Сохранить»)
  * @returns {HTMLElement} the form node
  */
@@ -120,13 +120,14 @@ export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Со
       nutrients[key] = value;
     }
 
-    onSubmit({
+    const message = onSubmit({
       name,
       unitMode: activeMode,
       kcalPerPiece: activeMode === "perPiece" ? kcal : null,
       kcalPer100g: activeMode === "per100g" ? kcal : null,
       nutrients: Object.values(nutrients).every((v) => v === null) ? null : nutrients,
     });
+    if (typeof message === "string") showFormError(errorEl, message); // FT-40: repo rejection shown inline
   });
 
   return form;
@@ -161,7 +162,7 @@ function updateScreen(editingId = null) {
 /** Inline edit mode: pre-filled form + cancel button. @param {object} ing ingredient being edited */
 function editView(ing) {
   const data = { name: ing.name, unitMode: ing.unitMode, kcalPerPiece: ing.kcalPerPiece, kcalPer100g: ing.kcalPer100g, nutrients: ing.nutrients };
-  const form = createIngredientForm(data, (patch) => { updateIngredient(ing.id, patch); updateScreen(); });
+  const form = createIngredientForm(data, (patch) => { try { updateIngredient(ing.id, patch); updateScreen(); } catch (error) { return error.message; } });
   const backBtn = el("button", "", "Назад");
   backBtn.addEventListener("click", () => navigate(catalogEntryHash()));
   const cancelBtn = el("button", "", "Отмена");
@@ -172,7 +173,7 @@ function editView(ing) {
 /** List mode: add form + catalog rows. @returns {Node[]} */
 function listView() {
   const ingredients = listIngredients();
-  const addForm = createIngredientForm({}, (data) => { addIngredient(data); updateScreen(); }, "Добавить");
+  const addForm = createIngredientForm({}, (data) => { try { addIngredient(data); updateScreen(); } catch (error) { return error.message; } }, "Добавить");
   // Rows are spread flat so the screen returns a Node[] of elements, never a nested array.
   const body = ingredients.length === 0
     ? [el("p", "muted", "Справочник пуст — добавьте первый ингредиент.")]

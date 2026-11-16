@@ -56,7 +56,7 @@ function viewMode(ing) {
 /** Edit mode: shared pre-filled form + cancel. @param {object} ing ingredient being edited */
 function editMode(ing) {
   const data = { name: ing.name, unitMode: ing.unitMode, kcalPerPiece: ing.kcalPerPiece, kcalPer100g: ing.kcalPer100g, nutrients: ing.nutrients };
-  const form = createIngredientForm(data, (patch) => { updateIngredient(ing.id, patch); updateScreen(ing.id); });
+  const form = createIngredientForm(data, (patch) => { try { updateIngredient(ing.id, patch); updateScreen(ing.id); } catch (error) { return error.message; } });
   const cancelBtn = el("button", "", "Отмена");
   cancelBtn.addEventListener("click", () => updateScreen(ing.id));
   return [el("h1", "", `Редактирование: ${ing.name}`), form, el("div", "screen-actions", cancelBtn)];
