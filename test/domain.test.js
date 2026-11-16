@@ -5,22 +5,32 @@ import {
   kcalPerServing,
   kcalPer100g,
   ceilUp,
+  itemNutrients,
+  recipeTotalNutrients,
+  nutrientsPerServing,
+  nutrientsPer100g,
+  roundToTenth,
 } from "../src/domain/calculations.js";
 
+/** Tolerance compare for raw float sums (binary representation noise). */
+function close(actual, expected) {
+  return Math.abs(actual - expected) < 1e-9;
+}
+
 // --- piece-type ingredient (egg) ---
-const egg = { id: "ing_egg", name: "Яйцо", unitMode: "perPiece", kcalPerPiece: 78, kcalPer100g: null };
+const egg = { id: "ing_egg", name: "Яйцо", unitMode: "perPiece", kcalPerPiece: 78, kcalPer100g: null, nutrients: { protein: 6.5, fat: 5.6, carbs: 0.4 } };
 assert.equal(itemKcal({ quantity: 3, unit: "pc" }, egg), 234);
 
 // --- grams (flour) ---
-const flour = { id: "ing_flour", name: "Мука", unitMode: "per100g", kcalPerPiece: null, kcalPer100g: 350 };
+const flour = { id: "ing_flour", name: "Мука", unitMode: "per100g", kcalPerPiece: null, kcalPer100g: 350, nutrients: { protein: 10.3, fat: 1.5, carbs: 70 } };
 assert.equal(itemKcal({ quantity: 200, unit: "g" }, flour), 700);
 
 // --- milliliters (milk) ---
-const milk = { id: "ing_milk", name: "Молоко", unitMode: "per100g", kcalPerPiece: null, kcalPer100g: 52 };
+const milk = { id: "ing_milk", name: "Молоко", unitMode: "per100g", kcalPerPiece: null, kcalPer100g: 52, nutrients: { protein: 2.9, fat: 3.3, carbs: 4.7 } };
 assert.equal(itemKcal({ quantity: 50, unit: "ml" }, milk), 26);
 
 // --- zero kcal (water) ---
-const water = { id: "ing_water", name: "Вода", unitMode: "per100g", kcalPerPiece: null, kcalPer100g: 0 };
+const water = { id: "ing_water", name: "Вода", unitMode: "per100g", kcalPerPiece: null, kcalPer100g: 0, nutrients: null };
 assert.equal(itemKcal({ quantity: 500, unit: "ml" }, water), 0);
 
 // --- zero quantity ---
@@ -55,3 +65,46 @@ assert.equal(ceilUp(0), 0);
 assert.equal(ceilUp(2.1), 3);
 assert.equal(ceilUp(null), null);
 assert.equal(ceilUp(NaN), null);
+
+// --- itemNutrients: piece-type ingredient (egg ×3) ---
+const eggN = itemNutrients({ quantity: 3, unit: "pc" }, egg);
+assert.ok(close(eggN.protein, 19.5)); // 3 × 6.5
+assert.ok(close(eggN.fat, 16.8)); // 3 × 5.6
+assert.ok(close(eggN.carbs, 1.2)); // 3 × 0.4
+
+// --- itemNutrients: grams (flour ×200g) ---
+assert.deepEqual(itemNutrients({ quantity: 200, unit: "g" }, flour), { protein: 20.6, fat: 3, carbs: 140 }); // 2 × per-100g
+
+// --- itemNutrients: milliliters (milk ×50ml) ---
+assert.deepEqual(itemNutrients({ quantity: 50, unit: "ml" }, milk), { protein: 1.45, fat: 1.65, carbs: 2.35 }); // 0.5 × per-100g
+
+// --- itemNutrients: absent nutrients → zeros (water) ---
+assert.deepEqual(itemNutrients({ quantity: 500, unit: "ml" }, water), { protein: 0, fat: 0, carbs: 0 });
+
+// --- itemNutrients: partial nulls count as 0 ---
+const half = { id: "ing_half", name: "Тест", unitMode: "per100g", kcalPerPiece: null, kcalPer100g: 100, nutrients: { protein: 5, fat: null } };
+assert.deepEqual(itemNutrients({ quantity: 100, unit: "g" }, half), { protein: 5, fat: 0, carbs: 0 });
+
+// --- recipeTotalNutrients (raw sums; egg ×2 + milk ×100ml) ---
+const multiN = recipeTotalNutrients(multiRecipe, byId);
+assert.ok(close(multiN.protein, 15.9)); // 2 × 6.5 + 2.9
+assert.ok(close(multiN.fat, 14.5)); // 2 × 5.6 + 3.3
+assert.ok(close(multiN.carbs, 5.5)); // 2 × 0.4 + 4.7
+
+// --- recipeTotalNutrients: missing ingredient → zeros ---
+assert.deepEqual(recipeTotalNutrients({ items: [{ ingredientId: "ing_missing", quantity: 5, unit: "pc" }] }, {}), { protein: 0, fat: 0, carbs: 0 });
+
+// --- roundToTenth ---
+assert.equal(roundToTenth(1.234), 1.2);
+assert.equal(roundToTenth(1.25), 1.3); // halves up
+assert.equal(roundToTenth(null), null);
+
+// --- nutrientsPerServing (rounded to one decimal) ---
+assert.deepEqual(nutrientsPerServing(multiN, 4), { protein: 4, fat: 3.6, carbs: 1.4 });
+assert.equal(nutrientsPerServing(multiN, 0), null);
+assert.equal(nutrientsPerServing(multiN, null), null);
+
+// --- nutrientsPer100g (rounded to one decimal) ---
+assert.deepEqual(nutrientsPer100g(multiN, 300), { protein: 5.3, fat: 4.8, carbs: 1.8 });
+assert.equal(nutrientsPer100g(multiN, 0), null);
+assert.equal(nutrientsPer100g(multiN, null), null);
