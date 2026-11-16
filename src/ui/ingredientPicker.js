@@ -25,12 +25,13 @@ function pickerRow(ing, added, onToggle) {
   const eye = el("button", "eye-btn", "👁");
   eye.title = "Открыть карточку ингредиента";
   eye.addEventListener("click", () => { window.location.hash = `#/ingredient/${ing.id}`; });
+  // FT-39: "+"/"−" and the eye icon form one group at the right edge of the row.
+  const actions = el("div", "picker-actions", toggle, eye);
   return el(
     "div",
     added ? "picker-row recipe-row picker-added" : "picker-row recipe-row",
     el("div", "recipe-row-info", el("span", "recipe-name", ing.name), el("span", "muted", kcalText(ing))),
-    toggle,
-    eye,
+    actions,
   );
 }
 
@@ -83,7 +84,14 @@ export function createIngredientPicker(api) {
   const addToggle = el("button", "", "+ Добавить новый");
   const addWrap = el("div", "picker-add");
   addWrap.style.display = "none";
-  let formBuilt = false; // shared form is built lazily on first open
+  let formBuilt = false; // inline form is rebuilt fresh on every open (FT-39)
+
+  /** Tear down and hide the inline add form so the next open starts empty (FT-39). */
+  function resetInlineForm() {
+    addWrap.replaceChildren();
+    formBuilt = false;
+    addWrap.style.display = "none";
+  }
 
   addToggle.addEventListener("click", () => {
     if (!formBuilt) {
@@ -91,6 +99,7 @@ export function createIngredientPicker(api) {
         createIngredientForm({}, (data) => {
           const created = addIngredient(data);
           pick(created.id);
+          resetInlineForm(); // FT-39: hide and clear after a successful add
         }, "Добавить и выбрать"),
       );
       formBuilt = true;

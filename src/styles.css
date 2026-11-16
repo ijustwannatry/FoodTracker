@@ -61,6 +61,8 @@ a { color: #2f6fed; }
 /* FT-27: picker toggle button and added-row highlight */
 .picker-toggle { flex-shrink: 0; width: 36px; padding: 6px 0; background: #fff; color: #2f6fed; border-color: #cdd5de; }
 .picker-added { background: #e8f1fd; border-color: #9cc0f5; }
+/* FT-39: "+"/"−" toggle and eye icon grouped at the right edge of a picker row */
+.picker-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
 /* FT-15: recipe form action buttons */
 .form-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
