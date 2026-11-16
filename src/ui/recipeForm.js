@@ -7,6 +7,7 @@ import { getIngredient } from "../data/ingredientRepo.js";
 import { getRecipe, addRecipe, updateRecipe } from "../data/recipeRepo.js";
 import { processPhotoFile, StorageLimitError } from "../data/photo.js";
 import { createIngredientPicker } from "./ingredientPicker.js";
+import { setRecipeDraftSaver, clearRecipeDraftSaver } from "./router.js";
 
 /** Display labels for unit codes (UI only; domain uses g/ml/pc). */
 const UNIT_LABELS = Object.freeze({ pc: "шт", g: "г", ml: "мл" });
@@ -82,6 +83,33 @@ function navigate(hash) {
   window.location.hash = hash;
 }
 
+/** sessionStorage key for a form draft: shared for new recipes, per-recipe when editing (FT-38).
+ * @param {string|null} [recipeId] id of the recipe being edited; absent = new recipe */
+function draftKey(recipeId) {
+  return recipeId ? `ft:recipe-form-draft:${recipeId}` : "ft:recipe-form-draft";
+}
+
+/** Read the stored form draft; null when absent or malformed (never crash on corrupted JSON).
+ * @param {string|null} [recipeId] id of the recipe being edited; absent = new recipe */
+function loadDraft(recipeId) {
+  try {
+    const raw = sessionStorage.getItem(draftKey(recipeId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && Array.isArray(parsed.items) ? parsed : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+/** Read an input as a draft number: empty or invalid values become null. @param {HTMLInputElement} input */
+function draftNumber(input) {
+  const raw = input.value.trim();
+  if (raw === "") return null;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : null;
+}
+
 /** Read item rows into recipe items, reporting the first invalid quantity as an error string.
  * Rows without a known ingredient are skipped (missing reference → never crash).
  * @returns {{items: Array<{ingredientId: string, quantity: number, unit: string}>, error?: string}} */
@@ -125,10 +153,14 @@ export function renderRecipeForm(recipeId) {
     return [el("h1", "", "Редактирование рецепта"), el("p", "muted", "Рецепт не найден — возможно, он был удалён.")];
   }
 
+  // FT-38: unsaved form state survives navigation to the catalog via a sessionStorage draft.
+  const draft = loadDraft(recipeId);
+
   const nameInput = el("input", "recipe-name-input");
   nameInput.type = "text";
   nameInput.placeholder = "Название рецепта";
-  if (existing) nameInput.value = existing.name;
+  if (draft) nameInput.value = draft.name ?? "";
+  else if (existing) nameInput.value = existing.name;
 
   // FT-32: recipe photo — add/replace/delete before save; kept in memory here.
   let photo = existing ? (existing.photo ?? null) : null;
@@ -218,28 +250,31 @@ export function renderRecipeForm(recipeId) {
     if (!itemsTable.querySelector(".item-row")) itemsTable.append(emptyHint);
   }
 
-  if (existing) {
-    for (const item of existing.items) addItem(item.ingredientId, { quantity: item.quantity, unit: item.unit });
-  }
+  // FT-38: a stored draft overrides the saved recipe's items when present.
+  const sourceItems = draft ? draft.items : (existing ? existing.items : []);
+  for (const item of sourceItems) addItem(item.ingredientId, { quantity: item.quantity ?? null, unit: item.unit });
 
   const processText = el("textarea", "process-text");
   processText.rows = 6; // FT-30: process field twice as tall by default
   processText.placeholder = "Описание приготовления…";
-  if (existing) processText.value = existing.processText ?? "";
+  if (draft) processText.value = draft.processText ?? "";
+  else if (existing) processText.value = existing.processText ?? "";
 
   const portionsInput = el("input", "portions-input");
   portionsInput.type = "number";
   portionsInput.min = "0";
   portionsInput.step = "any";
   portionsInput.placeholder = "Порции (необязательно)";
-  if (existing && existing.portions != null) portionsInput.value = String(existing.portions);
+  const initPortions = draft ? draft.portions : (existing ? existing.portions : null); // FT-38
+  if (initPortions != null) portionsInput.value = String(initPortions);
 
   const weightInput = el("input", "weight-input");
   weightInput.type = "number";
   weightInput.min = "0";
   weightInput.step = "any";
   weightInput.placeholder = "Вес готового блюда, г (необязательно)";
-  if (existing && existing.cookedWeightG != null) weightInput.value = String(existing.cookedWeightG);
+  const initWeight = draft ? draft.cookedWeightG : (existing ? existing.cookedWeightG : null); // FT-38
+  if (initWeight != null) weightInput.value = String(initWeight);
 
   const errorLine = el("p", "form-error");
   function showError(message) {
@@ -262,6 +297,8 @@ export function renderRecipeForm(recipeId) {
       const message = err instanceof StorageLimitError ? "Хранилище почти заполнено — фото не сохранено." : `Не удалось сохранить рецепт: ${err.message}`;
       return showError(message);
     }
+    clearRecipeDraftSaver(); // FT-38: no re-save after a successful save
+    sessionStorage.removeItem(draftKey(recipeId)); // FT-38: clear the draft
     navigate("#/recipes");
   }
 
@@ -269,6 +306,26 @@ export function renderRecipeForm(recipeId) {
   saveBtn.addEventListener("click", save);
   const cancelBtn = el("button", "", "Отмена");
   cancelBtn.addEventListener("click", () => navigate("#/recipes"));
+
+  /** Serialize the current form state into the sessionStorage draft (FT-38). */
+  function writeDraft() {
+    const items = [];
+    for (const row of itemsTable.querySelectorAll(".item-row")) {
+      const ingId = row.dataset.ingredientId;
+      if (!ingId || !getIngredient(ingId)) continue; // rows without a known ingredient can't be restored
+      items.push({ ingredientId: ingId, quantity: draftNumber(row.querySelector(".item-qty")), unit: row.querySelector(".item-unit").value });
+    }
+    sessionStorage.setItem(draftKey(recipeId), JSON.stringify({
+      name: nameInput.value.trim(),
+      items,
+      portions: draftNumber(portionsInput),
+      cookedWeightG: draftNumber(weightInput),
+      processText: processText.value,
+    }));
+  }
+
+  // FT-38: the router calls this when leaving the form screen; every render re-registers it.
+  setRecipeDraftSaver(writeDraft);
 
   return [
     el("h1", "", editing ? "Редактирование рецепта" : "Новый рецепт"),

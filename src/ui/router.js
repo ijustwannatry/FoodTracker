@@ -11,6 +11,16 @@ const decode = (segment) => decodeURIComponent(segment);
 const INGREDIENT_ROUTES = new Set(["ingredients", "ingredientDetail"]);
 let entryPointHash = "#/recipes";
 
+// FT-38: recipe-form routes; their unsaved state is persisted to sessionStorage on leave.
+const FORM_ROUTES = new Set(["recipeNew", "recipeEdit"]);
+let recipeDraftSaver = null;
+
+/** Register the draft saver of the currently rendered recipe form (FT-38). @param {() => void} saver */
+export function setRecipeDraftSaver(saver) { recipeDraftSaver = saver; }
+
+/** Drop the registered draft saver, e.g. after a successful save (FT-38). */
+export function clearRecipeDraftSaver() { recipeDraftSaver = null; }
+
 /** Normalize a location hash to a routable one (empty or bare "#" -> main screen). @param {string} [hash] */
 function canonicalHash(hash) { return (hash === "" || hash === "#") ? "#/recipes" : hash; }
 
@@ -45,12 +55,20 @@ export function matchRoute(hash) {
  * @param {Record<string, (params) => Node|Node[]>} screens screen map keyed by route name; "notFound" is used for unknown hashes.
  */
 export function startRouter(root, screens) {
+  let prevRoute = null; // FT-38: previous route, to detect leaving a recipe form screen
+
   const update = () => {
     const route = matchRoute(window.location.hash);
     if (route && !INGREDIENT_ROUTES.has(route.name)) entryPointHash = canonicalHash(window.location.hash);
+    if (prevRoute && FORM_ROUTES.has(prevRoute.name) && recipeDraftSaver) { // FT-38: persist draft on leave
+      const saver = recipeDraftSaver;
+      recipeDraftSaver = null;
+      try { saver(); } catch (err) { /* a failed save must not block navigation */ }
+    }
     const screen = (route && screens[route.name]) || screens.notFound;
     const content = screen(route ? route.params : {});
     render(root, ...(Array.isArray(content) ? content : [content]));
+    prevRoute = route;
   };
 
   window.addEventListener("hashchange", update);
