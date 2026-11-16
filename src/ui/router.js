@@ -6,6 +6,14 @@ import { render } from "./dom.js";
 
 const decode = (segment) => decodeURIComponent(segment);
 
+// FT-37: entry point for the ingredient screens - last rendered route outside the
+// ingredient family; the catalog "back" button returns there.
+const INGREDIENT_ROUTES = new Set(["ingredients", "ingredientDetail"]);
+let entryPointHash = "#/recipes";
+
+/** Normalize a location hash to a routable one (empty or bare "#" -> main screen). @param {string} [hash] */
+function canonicalHash(hash) { return (hash === "" || hash === "#") ? "#/recipes" : hash; }
+
 /**
  * Match a location hash against the known route table.
  * @param {string} [hash] value of location.hash, e.g. "#/recipe/rec_1/edit".
@@ -39,6 +47,7 @@ export function matchRoute(hash) {
 export function startRouter(root, screens) {
   const update = () => {
     const route = matchRoute(window.location.hash);
+    if (route && !INGREDIENT_ROUTES.has(route.name)) entryPointHash = canonicalHash(window.location.hash);
     const screen = (route && screens[route.name]) || screens.notFound;
     const content = screen(route ? route.params : {});
     render(root, ...(Array.isArray(content) ? content : [content]));
@@ -50,3 +59,6 @@ export function startRouter(root, screens) {
   }
   update();
 }
+
+/** Entry-point hash for the ingredient screens (FT-37): where their back button returns. @returns {string} */
+export function catalogEntryHash() { return entryPointHash; }

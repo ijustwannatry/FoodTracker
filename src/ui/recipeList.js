@@ -1,6 +1,6 @@
 // Compact recipe list — main screen of FoodTracker.
 // Shows each recipe's name and total kcal (always computed at render time),
-// plus quick links to "New recipe" and "Import from JSON".
+// plus quick links to "New recipe", "Import from JSON" and the ingredient catalog.
 
 import { el } from "./dom.js";
 import { listRecipes } from "../data/recipeRepo.js";
@@ -52,8 +52,10 @@ export function renderRecipeScreen() {
   newBtn.addEventListener("click", () => navigate("#/recipe/new"));
   const importBtn = el("button", "", "Импорт из JSON");
   importBtn.addEventListener("click", () => navigate("#/import"));
+  const catalogBtn = el("button", "", "Справочник ингредиентов");
+  catalogBtn.addEventListener("click", () => navigate("#/ingredients"));
 
   // Rows are spread flat so the screen returns a Node[] of elements, never a nested array.
   const body = recipes.length === 0 ? [emptyState()] : recipes.map((recipe) => recipeRow(recipe, byId));
-  return [el("h1", "", "Рецепты"), el("div", "screen-actions", newBtn, importBtn), ...body];
+  return [el("h1", "", "Рецепты"), el("div", "screen-actions", newBtn, importBtn, catalogBtn), ...body];
 }

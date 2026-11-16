@@ -2,6 +2,7 @@
 // function also used by FT-12 (detail card). Row click opens #/ingredient/{id}.
 
 import { el, render } from "./dom.js";
+import { catalogEntryHash } from "./router.js";
 import { listIngredients, getIngredient, addIngredient, updateIngredient } from "../data/ingredientRepo.js";
 import { isValidKcal, isValidNutrient } from "../domain/validation.js";
 import { openShareModal } from "./shareModal.js";
@@ -161,9 +162,11 @@ function updateScreen(editingId = null) {
 function editView(ing) {
   const data = { name: ing.name, unitMode: ing.unitMode, kcalPerPiece: ing.kcalPerPiece, kcalPer100g: ing.kcalPer100g, nutrients: ing.nutrients };
   const form = createIngredientForm(data, (patch) => { updateIngredient(ing.id, patch); updateScreen(); });
+  const backBtn = el("button", "", "Назад");
+  backBtn.addEventListener("click", () => navigate(catalogEntryHash()));
   const cancelBtn = el("button", "", "Отмена");
   cancelBtn.addEventListener("click", () => updateScreen());
-  return [el("h1", "", `Редактирование: ${ing.name}`), form, el("div", "screen-actions", cancelBtn)];
+  return [el("h1", "", `Редактирование: ${ing.name}`), form, el("div", "screen-actions", backBtn, cancelBtn)];
 }
 
 /** List mode: add form + catalog rows. @returns {Node[]} */
@@ -174,9 +177,11 @@ function listView() {
   const body = ingredients.length === 0
     ? [el("p", "muted", "Справочник пуст — добавьте первый ингредиент.")]
     : ingredients.map(ingredientRow);
+  const backBtn = el("button", "", "Назад");
+  backBtn.addEventListener("click", () => navigate(catalogEntryHash()));
   const exportBtn = el("button", "", "Экспорт справочника");
   exportBtn.addEventListener("click", () => openShareModal("Экспорт справочника", serializeCatalogShare(ingredients)));
-  return [el("h1", "", "Справочник ингредиентов"), el("div", "screen-actions", exportBtn), addForm, ...body];
+  return [el("h1", "", "Справочник ингредиентов"), el("div", "screen-actions", backBtn, exportBtn), addForm, ...body];
 }
 
 /** Render the ingredient catalog screen. @param {string|null} [editingId] inline edit mode when set; @returns {Node[]} nodes for #app */
