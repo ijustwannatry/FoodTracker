@@ -6,6 +6,7 @@ import { isValidQuantity } from "../domain/validation.js";
 import { getIngredient } from "../data/ingredientRepo.js";
 import { getRecipe, addRecipe, updateRecipe } from "../data/recipeRepo.js";
 import { processPhotoFile, StorageLimitError } from "../data/photo.js";
+import { ceilUp, kcalPer100g, kcalPerServing, nutrientsPer100g, nutrientsPerServing, recipeTotalKcal, recipeTotalNutrients, roundToTenth } from "../domain/calculations.js";
 import { createIngredientPicker } from "./ingredientPicker.js";
 import { setRecipeDraftSaver, clearRecipeDraftSaver } from "./router.js";
 
@@ -15,6 +16,18 @@ const UNIT_LABELS = Object.freeze({ pc: "шт", g: "г", ml: "мл" });
 /** Label for a unit code. @param {string} unit */
 function unitLabel(unit) {
   return UNIT_LABELS[unit] ?? unit;
+}
+
+// FT-43: nutrient labels for the live preview — same wording as the recipe view.
+const PREVIEW_NUTRIENT_LABELS = [
+  ["protein", "Белки"],
+  ["fat", "Жиры"],
+  ["carbs", "Углеводы"],
+];
+
+/** Nutrient fragment to one decimal: «Белки 12.4 г · Жиры 9.8 г · Углеводы 2.1 г». @param {object} nut */
+function nutrientText(nut) {
+  return PREVIEW_NUTRIENT_LABELS.map(([key, label]) => `${label} ${roundToTenth(nut[key]) ?? 0} г`).join(" · ");
 }
 
 /** Option element carrying the unit code as its value. @param {"g"|"ml"|"pc"} unit */
@@ -209,6 +222,44 @@ export function renderRecipeForm(recipeId) {
   const itemsTable = el("div", "items-table");
   if (!existing || existing.items.length === 0) itemsTable.append(emptyHint);
 
+  // FT-43: live kcal + nutrient preview, recalculated on every item or quantity change.
+  const previewBlock = el("div", "recipe-preview");
+
+  /** Current value of an optional number input for the preview; empty or invalid → null. @param {HTMLInputElement} input */
+  function inputValue(input) {
+    const raw = input.value.trim();
+    if (raw === "") return null;
+    const num = Number(raw);
+    return Number.isFinite(num) && num >= 0 ? num : null;
+  }
+
+  /** FT-43: recompute the dish totals from the current form state into previewBlock. */
+  function updatePreview() {
+    const items = [];
+    const byId = {};
+    for (const row of itemsTable.querySelectorAll(".item-row")) {
+      const ingId = row.dataset.ingredientId;
+      if (!ingId) continue;
+      const ing = getIngredient(ingId);
+      if (!ing) continue; // unknown rows contribute nothing and never crash
+      byId[ingId] = ing;
+      items.push({ ingredientId: ingId, quantity: Number(row.querySelector(".item-qty").value), unit: row.querySelector(".item-unit").value });
+    }
+    const total = recipeTotalKcal({ items }, byId);
+    const nutTotal = recipeTotalNutrients({ items }, byId);
+    clear(previewBlock);
+    previewBlock.append(el("p", "recipe-total", `Итого: ${ceilUp(total)} ккал · ${nutrientText(nutTotal)}`));
+    const portions = inputValue(portionsInput);
+    const weight = inputValue(weightInput);
+    const perServing = kcalPerServing(total, portions);
+    if (perServing !== null) previewBlock.append(el("p", "recipe-metric", `На порцию: ${perServing} ккал · ${nutrientText(nutrientsPerServing(nutTotal, portions))}`));
+    const per100 = kcalPer100g(total, weight);
+    if (per100 !== null) previewBlock.append(el("p", "recipe-metric", `На 100 г: ${per100} ккал · ${nutrientText(nutrientsPer100g(nutTotal, weight))}`));
+  }
+
+  itemsTable.addEventListener("input", updatePreview);
+  itemsTable.addEventListener("change", updatePreview);
+
   function addItem(ingId, preset = null) {
     const ing = getIngredient(ingId);
     if (ing && itemsTable.querySelector(`.item-row[data-ingredient-id="${ingId}"]`)) return; // one row per ingredient
@@ -216,6 +267,7 @@ export function renderRecipeForm(recipeId) {
     if (ing) {
       itemsTable.append(createItemRow(ing, () => {
         if (!itemsTable.querySelector(".item-row")) itemsTable.append(emptyHint);
+        updatePreview(); // FT-43: row removed — recalculate the preview
       }, preset));
     } else {
       itemsTable.append(unknownItemRow());
@@ -276,6 +328,11 @@ export function renderRecipeForm(recipeId) {
   const initWeight = draft ? draft.cookedWeightG : (existing ? existing.cookedWeightG : null); // FT-38
   if (initWeight != null) weightInput.value = String(initWeight);
 
+  // FT-43: the preview follows portions and weight too, so it always matches the saved recipe view.
+  portionsInput.addEventListener("input", updatePreview);
+  weightInput.addEventListener("input", updatePreview);
+  updatePreview();
+
   const errorLine = el("p", "form-error");
   function showError(message) {
     errorLine.textContent = message;
@@ -335,7 +392,15 @@ export function renderRecipeForm(recipeId) {
       el("label", "form-field", "Название", nameInput),
       el("div", "form-field recipe-photo-row", el("span", "", "Фото"), fileInput, photoContent),
       itemsTable,
-      createIngredientPicker({ onPick: addItem, getSelectedIds: selectedIds, onRemove: removeItem, isQuantityFilled, forceRemove }),
+      previewBlock,
+      // FT-43: every picker mutation recalculates the live preview.
+      createIngredientPicker({
+        onPick: (ingId) => { addItem(ingId); updatePreview(); },
+        getSelectedIds: selectedIds,
+        onRemove: (ingId) => { const removed = removeItem(ingId); if (removed) updatePreview(); return removed; },
+        isQuantityFilled,
+        forceRemove: (ingId) => { forceRemove(ingId); updatePreview(); },
+      }),
       el("label", "form-field", "Порции", portionsInput),
       el("label", "form-field", "Готовое блюдо, г", weightInput),
       el("label", "form-field", "Приготовление", processText),
