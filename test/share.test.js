@@ -28,8 +28,10 @@ assert.throws(() => parseSharePayload('{"v":2,"type":"recipe","name":"X","items"
 assert.throws(() => parseSharePayload('{"v":1,"type":"other"}'), /тип/);
 
 const cat = mapCatalogImport(parseSharePayload(serializeCatalogShare([egg, { id: 'ing_w', name: 'Вода', unitMode: 'per100g', kcalPerPiece: null, kcalPer100g: 0, nutrients: null }])), [egg]);
-assert.equal(cat.additions[0].name, 'Вода'); assert.deepEqual(cat.updates[0], { id: egg.id, name: 'Яйцо', patch: { kcalPerPiece: 78, nutrients: { p: 12.7, f: 10.6, c: 0.7 } } }); // new → additions, existing → updates
+assert.equal(cat.additions[0].name, 'Вода'); assert.deepEqual(cat.updates[0], { id: egg.id, name: 'Яйцо', patch: { kcalPerPiece: 78, nutrients: { protein: 12.7, fat: 10.6, carbs: 0.7 } } }); // new → additions, existing → updates with internal keys
+const eggInternal = { ...egg, nutrients: { protein: 12.7, fat: 10.6, carbs: 0.7 } }; // storage uses internal keys
+assert.deepEqual(parseSharePayload(serializeRecipeShare({ ...recipe, items: [{ ingredientId: eggInternal.id, quantity: 3, unit: 'pc' }] }, new Map([[eggInternal.id, eggInternal]]))).items[0], ['Яйцо', 3, 'pc', 78, { p: 12.7, f: 10.6, c: 0.7 }]); // internal keys → external p/f/c on export
+assert.deepEqual(mapCatalogImport(parseSharePayload('{"v":1,"type":"catalog","ingredients":[{"name":"Яйцо","mode":"perPiece","kcal":80,"n":{"p":13,"f":11,"c":1}}]}'), [egg]).updates[0].patch, { kcalPerPiece: 80, nutrients: { protein: 13, fat: 11, carbs: 1 } }); // external p/f/c → internal keys on import
 const conflict = mapCatalogImport(parseSharePayload('{"v":1,"type":"catalog","ingredients":[{"name":"Яйцо","mode":"per100g","kcal":78}]}'), [egg]);
 assert.equal(conflict.updates.length, 0); assert.ok(conflict.errors[0].includes('тип единицы')); // mode conflict → skipped
 
-console.log('share.test.js: OK');

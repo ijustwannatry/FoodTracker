@@ -2,10 +2,17 @@
 import { allowedUnitsFor } from '../domain/units.js';
 
 const okNum = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0;
-/** Nutrients object with only finite p/f/c values, or null when absent. */
-function nutObj(n) {
+const NUTRIENT_KEYS = [['protein', 'p'], ['fat', 'f'], ['carbs', 'c']];
+/** Stored nutrients (protein/fat/carbs, p/f/c tolerated) → v1 share {p,f,c}, or null when absent. */
+function exportNutrients(n) {
   if (!n || typeof n !== 'object') return null;
-  const out = {}; for (const k of ['p', 'f', 'c']) if (typeof n[k] === 'number' && Number.isFinite(n[k])) out[k] = n[k];
+  const out = {}; for (const [inner, ext] of NUTRIENT_KEYS) { const v = n[inner] ?? n[ext]; if (typeof v === 'number' && Number.isFinite(v)) out[ext] = v; }
+  return Object.keys(out).length ? out : null;
+}
+/** Share payload nutrients ({p,f,c}, internal keys tolerated) → stored {protein,fat,carbs}, or null when absent. */
+function importNutrients(n) {
+  if (!n || typeof n !== 'object') return null;
+  const out = {}; for (const [inner, ext] of NUTRIENT_KEYS) { const v = n[inner] ?? n[ext]; if (typeof v === 'number' && Number.isFinite(v)) out[inner] = v; }
   return Object.keys(out).length ? out : null;
 }
 const lookup = (m, id) => (m instanceof Map ? m.get(id) : m[id]);
@@ -18,7 +25,7 @@ export function serializeRecipeShare(recipe, ingredientsById) {
     if (!ing) continue;
     const kcal = it.unit === 'pc' ? ing.kcalPerPiece : ing.kcalPer100g;
     const tuple = [ing.name, it.quantity, it.unit, okNum(kcal) ? kcal : null];
-    const n = nutObj(ing.nutrients); if (n) tuple.push(n);
+    const n = exportNutrients(ing.nutrients); if (n) tuple.push(n);
     items.push(tuple);
   }
   return JSON.stringify({ v: 1, type: 'recipe', name: recipe.name, items, portions: okNum(recipe.portions) ? recipe.portions : null, weight: okNum(recipe.cookedWeightG) ? recipe.cookedWeightG : null, text: typeof recipe.processText === 'string' ? recipe.processText : '' });
@@ -29,7 +36,7 @@ export function serializeCatalogShare(ingredients) {
   const list = ingredients.map((ing) => {
     const e = { name: ing.name, mode: ing.unitMode };
     if (okNum(ing.kcalPerPiece)) e.kcal = ing.kcalPerPiece; else if (okNum(ing.kcalPer100g)) e.kcal = ing.kcalPer100g;
-    const n = nutObj(ing.nutrients); if (n) e.n = n;
+    const n = exportNutrients(ing.nutrients); if (n) e.n = n;
     return e;
   });
   return JSON.stringify({ v: 1, type: 'catalog', ingredients: list });
@@ -62,7 +69,7 @@ export function mapRecipeImport(payload, ingredients) {
     if (!ex) {
       if (t[3] == null) { errors.push(`«${name}»: не указано ккал — позиция пропущена`); continue; }
       const mode = t[2] === 'pc' ? 'perPiece' : 'per100g';
-      if (!createMap.has(name)) createMap.set(name, { name, unitMode: mode, kcalPerPiece: t[2] === 'pc' ? t[3] : null, kcalPer100g: t[2] === 'pc' ? null : t[3], nutrients: nutObj(t[4]) });
+      if (!createMap.has(name)) createMap.set(name, { name, unitMode: mode, kcalPerPiece: t[2] === 'pc' ? t[3] : null, kcalPer100g: t[2] === 'pc' ? null : t[3], nutrients: importNutrients(t[4]) });
       draftItems.push({ name, quantity: t[1], unit: t[2] });
     } else {
       matched.add(name);
@@ -84,11 +91,11 @@ export function mapCatalogImport(payload, ingredients) {
     if (e.mode !== 'perPiece' && e.mode !== 'per100g') { errors.push(`«${name}»: неизвестный тип «${String(e.mode)}»`); continue; }
     if (e.kcal != null && !okNum(e.kcal)) { errors.push(`«${name}»: неверное значение ккал`); continue; }
     const ex = byName.get(name), kcal = okNum(e.kcal) ? e.kcal : null;
-    if (!ex) { if (!additionsMap.has(name)) additionsMap.set(name, { name, unitMode: e.mode, kcalPerPiece: e.mode === 'perPiece' ? kcal : null, kcalPer100g: e.mode === 'per100g' ? kcal : null, nutrients: nutObj(e.n) }); continue; }
+    if (!ex) { if (!additionsMap.has(name)) additionsMap.set(name, { name, unitMode: e.mode, kcalPerPiece: e.mode === 'perPiece' ? kcal : null, kcalPer100g: e.mode === 'per100g' ? kcal : null, nutrients: importNutrients(e.n) }); continue; }
     if (ex.unitMode !== e.mode) { errors.push(`«${name}»: тип единицы отличается от справочника — запись пропущена`); continue; }
     const patch = {};
     if (kcal != null) patch[e.mode === 'perPiece' ? 'kcalPerPiece' : 'kcalPer100g'] = kcal;
-    const n = nutObj(e.n); if (n) patch.nutrients = n;
+    const n = importNutrients(e.n); if (n) patch.nutrients = n;
     if (Object.keys(patch).length) updates.push({ id: ex.id, name, patch });
   }
   return { additions: [...additionsMap.values()], updates, errors };
