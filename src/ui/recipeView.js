@@ -1,15 +1,27 @@
 // Recipe view screen (route #/recipe/{id}): composition and process, with kcal
-// totals recomputed on every open from the current ingredient data.
+// and nutrient totals recomputed on every open from the current ingredient data.
 
 import { el, clear } from "./dom.js";
 import { getRecipe, updateRecipe } from "../data/recipeRepo.js";
 import { listIngredients } from "../data/ingredientRepo.js";
-import { ceilUp, itemKcal, kcalPer100g, kcalPerServing, recipeTotalKcal } from "../domain/calculations.js";
+import { ceilUp, itemKcal, kcalPer100g, kcalPerServing, nutrientsPer100g, nutrientsPerServing, recipeTotalKcal, recipeTotalNutrients, roundToTenth } from "../domain/calculations.js";
 import { processPhotoFile, StorageLimitError } from "../data/photo.js";
 import { openShareModal } from "./shareModal.js";
 import { serializeRecipeShare } from "../share/shareFormat.js";
 
 const UNIT_LABELS = { g: "г", ml: "мл", pc: "шт" };
+
+/** Nutrient key → Russian label, same labels as the ingredient screens. */
+const NUTRIENT_LABELS = [
+  ["protein", "Белки"],
+  ["fat", "Жиры"],
+  ["carbs", "Углеводы"],
+];
+
+/** Nutrient fragment to one decimal: «Белки 12.4 г · Жиры 9.8 г · Углеводы 2.1 г». @param {object} nut */
+function nutrientText(nut) {
+  return NUTRIENT_LABELS.map(([key, label]) => `${label} ${roundToTenth(nut[key]) ?? 0} г`).join(" · ");
+}
 
 /** @returns {Record<string, object>} ingredient lookup by id for kcal resolution */
 function ingredientsById() {
@@ -35,13 +47,13 @@ function itemRow(item, ingredient) {
   );
 }
 
-/** Metric lines: kcal per serving when portions > 0 and/or kcal per 100 g when weight > 0 (both shown together). */
-function metricLines(total, portions, cookedWeightG) {
+/** Metric lines: kcal + nutrients per serving when portions > 0 and/or per 100 g when weight > 0 (both shown together). */
+function metricLines(total, nutTotal, portions, cookedWeightG) {
   const lines = [];
   const perServing = kcalPerServing(total, portions);
-  if (perServing !== null) lines.push(el("p", "recipe-metric", `Ккал на порцию: ${perServing}`));
+  if (perServing !== null) lines.push(el("p", "recipe-metric", `На порцию: ${perServing} ккал · ${nutrientText(nutrientsPerServing(nutTotal, portions))}`));
   const per100 = kcalPer100g(total, cookedWeightG);
-  if (per100 !== null) lines.push(el("p", "recipe-metric", `Ккал на 100 г: ${per100}`));
+  if (per100 !== null) lines.push(el("p", "recipe-metric", `На 100 г: ${per100} ккал · ${nutrientText(nutrientsPer100g(nutTotal, cookedWeightG))}`));
   return lines;
 }
 
@@ -56,6 +68,7 @@ export function renderRecipeView(id) {
 
   const byId = ingredientsById();
   const total = recipeTotalKcal(recipe, byId);
+  const nutTotal = recipeTotalNutrients(recipe, byId);
 
   const nodes = [el("h1", "", recipe.name)];
 
@@ -133,9 +146,9 @@ export function renderRecipeView(id) {
     nodes.push(el("p", "muted", `Вес готового блюда: ${recipe.cookedWeightG} г`));
   }
 
-  nodes.push(el("p", "recipe-total", `Итого: ${ceilUp(total)} ккал`));
+  nodes.push(el("p", "recipe-total", `Итого: ${ceilUp(total)} ккал · ${nutrientText(nutTotal)}`));
 
-  nodes.push(...metricLines(total, recipe.portions, recipe.cookedWeightG));
+  nodes.push(...metricLines(total, nutTotal, recipe.portions, recipe.cookedWeightG));
 
   if (recipe.items.length > 0) {
     nodes.push(el("h2", "", "Состав"), ...recipe.items.map((item) => itemRow(item, byId[item.ingredientId])));
