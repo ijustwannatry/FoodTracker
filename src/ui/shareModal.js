@@ -21,6 +21,9 @@ function copyBlock(payload) {
 
 /** Open the share modal for a payload. @param {string} title heading; @param {string} payload share JSON text */
 export function openShareModal(title, payload) {
+  // Dedup guard (FT-48): close any existing instance before opening — repeated clicks must not stack modals in the DOM.
+  document.querySelectorAll(".share-modal").forEach((node) => node.remove());
+
   const modal = el("div", "share-modal");
   const content = el("div", "share-modal-content");
 
