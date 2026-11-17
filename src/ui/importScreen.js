@@ -4,7 +4,7 @@
 import { el, render } from "./dom.js";
 import { listIngredients, addIngredient, updateIngredient } from "../data/ingredientRepo.js";
 import { addRecipe } from "../data/recipeRepo.js";
-import { parseSharePayload, mapCatalogImport, mapRecipeImport } from "../share/shareFormat.js";
+import { parseSharePayload, mapCatalogImport, mapRecipeImport, mapRecipesImport } from "../share/shareFormat.js";
 import { PROMPT_TEXT } from "../share/promptText.js";
 import { openCameraScanner, scanImageFile } from "./qrScanner.js";
 
@@ -46,7 +46,7 @@ export function renderImportScreen() {
   const input = el("textarea", "");
   input.rows = 8;
   const resultSlot = el("div");
-  let preview = null; // null | {error: string} | recipe preview | catalog preview
+  let preview = null; // null | {error: string} | recipe | catalog | recipes preview
 
   /** Replace the result slot with the current state: hint, error or preview plus apply button. */
   function paint() {
@@ -61,12 +61,20 @@ export function renderImportScreen() {
       nodes.push(...errorLines(preview.errors));
       if (!draft.items.length) { nodes.push(el("p", "muted", "Валидных позиций не осталось — создать рецепт нельзя.")); }
       else nodes.push(applyButton("Создать рецепт", applyRecipe));
-    } else {
+    } else if (preview.kind === "catalog") {
       nodes.push(el("h2", "", "Справочник ингредиентов"), el("p", "muted", `Новых: ${preview.additions.length}, обновлений: ${preview.updates.length}`));
       nodes.push(...[joinedLine("Будут добавлены", preview.additions.map(kcalLabel)), joinedLine("Обновятся", preview.updates.map((u) => u.name))].filter(Boolean));
       nodes.push(...errorLines(preview.errors));
       if (!preview.additions.length && !preview.updates.length) { nodes.push(el("p", "muted", "Добавлять и обновлять нечего.")); }
       else nodes.push(applyButton("Импортировать справочник", applyCatalog));
+    } else {
+      // Bulk import (type "recipes"): recipe count + ingredient and error summary.
+      const creatable = preview.recipeDrafts.filter((d) => d.items.length).length;
+      nodes.push(el("h2", "", `Импорт рецептов: ${preview.recipeDrafts.length}`));
+      nodes.push(...[joinedLine("Будут созданы", preview.toCreate.map(kcalLabel)), joinedLine("Предупреждения", preview.warnings)].filter(Boolean));
+      nodes.push(...errorLines(preview.errors));
+      if (!creatable) { nodes.push(el("p", "muted", "Валидных позиций не осталось — создать рецепты нельзя.")); }
+      else nodes.push(applyButton(`Создать ${creatable} рецепт${creatable === 1 ? "" : (creatable < 5 && creatable > 0 ? "а" : "")}`, applyRecipes));
     }
     render(resultSlot, ...nodes);
   }
@@ -98,6 +106,30 @@ export function renderImportScreen() {
     } catch (error) { fail(String(error.message ?? error)); }
   }
 
+  /** Create missing ingredients all-or-nothing, then add each recipe that kept at least one valid item. */
+  function applyRecipes() {
+    try {
+      const badEntry = preview.toCreate.find((entry) => nutrientsError(entry.name, entry.nutrients));
+      if (badEntry) throw new Error(nutrientsError(badEntry.name, badEntry.nutrients));
+      for (const entry of preview.toCreate) addIngredient(entry);
+      const idByName = new Map(listIngredients().map((ing) => [ing.name.trim(), ing.id]));
+      let created = 0;
+      for (const draft of preview.recipeDrafts) {
+        const items = [];
+        for (const item of draft.items) {
+          const ingredientId = idByName.get(item.name);
+          if (!ingredientId) continue; // defensive: every draft name is resolvable by construction
+          items.push({ ingredientId, quantity: item.quantity, unit: item.unit });
+        }
+        if (!items.length) continue; // all of this recipe's items errored — nothing to create
+        addRecipe({ name: draft.name, items, portions: draft.portions, cookedWeightG: draft.cookedWeightG, processText: draft.processText });
+        created += 1;
+      }
+      if (!created) throw new Error("Валидных позиций не осталось — рецепты не созданы");
+      navigate("#/recipes");
+    } catch (error) { fail(String(error.message ?? error)); }
+  }
+
   /** Apply catalog additions and updates to the ingredient repository. */
   function applyCatalog() {
     try {
@@ -121,6 +153,7 @@ export function renderImportScreen() {
       const payload = parseSharePayload(input.value);
       const ingredients = listIngredients();
       if (payload.type === "recipe") preview = { kind: "recipe", ...mapRecipeImport(payload, ingredients) };
+      else if (payload.type === "recipes") preview = { kind: "recipes", ...mapRecipesImport(payload, ingredients) };
       else preview = { kind: "catalog", ...mapCatalogImport(payload, ingredients) };
       paint();
     } catch (error) { fail(String(error.message ?? error)); }

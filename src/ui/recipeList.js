@@ -6,6 +6,8 @@ import { el } from "./dom.js";
 import { listRecipes } from "../data/recipeRepo.js";
 import { listIngredients } from "../data/ingredientRepo.js";
 import { ceilUp, recipeTotalKcal } from "../domain/calculations.js";
+import { serializeAllRecipesShare } from "../share/shareFormat.js";
+import { openShareModal } from "./shareModal.js";
 
 /** @returns {Record<string, object>} ingredient lookup by id for kcal totals */
 function ingredientsById() {
@@ -55,7 +57,15 @@ export function renderRecipeScreen() {
   const catalogBtn = el("button", "", "Справочник ингредиентов");
   catalogBtn.addEventListener("click", () => navigate("#/ingredients"));
 
+  // FT-47: bulk export of all recipes into one share payload (type "recipes").
+  const actions = [newBtn, importBtn, catalogBtn];
+  if (recipes.length) {
+    const exportAllBtn = el("button", "", "Экспорт всех рецептов");
+    exportAllBtn.addEventListener("click", () => openShareModal("Все рецепты", serializeAllRecipesShare(recipes, byId)));
+    actions.push(exportAllBtn);
+  }
+
   // Rows are spread flat so the screen returns a Node[] of elements, never a nested array.
   const body = recipes.length === 0 ? [emptyState()] : recipes.map((recipe) => recipeRow(recipe, byId));
-  return [el("h1", "", "Рецепты"), el("div", "screen-actions", newBtn, importBtn, catalogBtn), ...body];
+  return [el("h1", "", "Рецепты"), el("div", "screen-actions", ...actions), ...body];
 }
