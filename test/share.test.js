@@ -1,6 +1,6 @@
 // share.test.js — smoke tests for the v1 share format (FT-17)
 import assert from 'node:assert/strict';
-import { serializeRecipeShare, serializeCatalogShare, parseSharePayload, mapRecipeImport, mapCatalogImport } from '../src/share/shareFormat.js';
+import { serializeRecipeShare, serializeCatalogShare, serializeAllRecipesShare, parseSharePayload, mapRecipeImport, mapRecipesImport, mapCatalogImport } from '../src/share/shareFormat.js';
 
 const egg = { id: 'ing_egg', name: 'Яйцо', unitMode: 'perPiece', kcalPerPiece: 78, kcalPer100g: null, nutrients: { p: 12.7, f: 10.6, c: 0.7 } };
 const milk = { id: 'ing_milk', name: 'Молоко', unitMode: 'per100g', kcalPerPiece: null, kcalPer100g: 52, nutrients: null };
@@ -34,4 +34,29 @@ assert.deepEqual(parseSharePayload(serializeRecipeShare({ ...recipe, items: [{ i
 assert.deepEqual(mapCatalogImport(parseSharePayload('{"v":1,"type":"catalog","ingredients":[{"name":"Яйцо","mode":"perPiece","kcal":80,"n":{"p":13,"f":11,"c":1}}]}'), [egg]).updates[0].patch, { kcalPerPiece: 80, nutrients: { protein: 13, fat: 11, carbs: 1 } }); // external p/f/c → internal keys on import
 const conflict = mapCatalogImport(parseSharePayload('{"v":1,"type":"catalog","ingredients":[{"name":"Яйцо","mode":"per100g","kcal":78}]}'), [egg]);
 assert.equal(conflict.updates.length, 0); assert.ok(conflict.errors[0].includes('тип единицы')); // mode conflict → skipped
+
+// FT-46 — bulk recipes payload (type "recipes") per AGENTS.md §12
+const soup = { id: 'rec_soup', name: 'Суп', items: [{ ingredientId: egg.id, quantity: 1, unit: 'pc' }, { ingredientId: milk.id, quantity: 200, unit: 'ml' }], portions: 4, cookedWeightG: 800, processText: 'Варить 30 минут' };
+assert.deepEqual(parseSharePayload(serializeAllRecipesShare([], ingredientsById)).recipes, []); // empty bulk payload is valid
+const parsedBulk = parseSharePayload(serializeAllRecipesShare([recipe, soup], ingredientsById));
+assert.equal(parsedBulk.type, 'recipes'); assert.equal(parsedBulk.recipes.length, 2); // envelope per §12
+assert.deepEqual(parsedBulk.recipes[0], { name: 'Омлет', items: [['Яйцо', 3, 'pc', 78, { p: 12.7, f: 10.6, c: 0.7 }], ['Молоко', 50, 'ml', 52]], portions: 1, weight: null, text: 'Взбить, жарить 5 минут' }); // element = recipe payload minus v/type
+assert.deepEqual(parsedBulk.recipes[1], { name: 'Суп', items: [['Яйцо', 1, 'pc', 78, { p: 12.7, f: 10.6, c: 0.7 }], ['Молоко', 200, 'ml', 52]], portions: 4, weight: 800, text: 'Варить 30 минут' }); // all recipes + nutrients kept
+const bulkMapped = mapRecipesImport(parsedBulk, [egg, milk]);
+assert.equal(bulkMapped.recipeDrafts.length, 2); assert.deepEqual(bulkMapped.toCreate, []); assert.deepEqual(bulkMapped.errors, []); // round trip: every recipe restored, nothing to create
+assert.deepEqual(bulkMapped.recipeDrafts[1], { name: 'Суп', items: [{ name: 'Яйцо', quantity: 1, unit: 'pc' }, { name: 'Молоко', quantity: 200, unit: 'ml' }], portions: 4, cookedWeightG: 800, processText: 'Варить 30 минут' });
+
+const borsch = parseSharePayload('{"v":1,"type":"recipes","recipes":[{"name":"Борщ","items":[["Свёкла",200,"g",80,{"p":0.8,"f":0,"c":9}]],"portions":null,"weight":null,"text":""},{"name":"Компот","items":[["Свёкла",100,"g",75]],"portions":null,"weight":null,"text":""}]}');
+const bm = mapRecipesImport(borsch, [egg]); // unknown ingredient auto-created from the first recipe, reused by the second
+assert.equal(bm.recipeDrafts.length, 2); assert.deepEqual(bm.errors, []);
+assert.deepEqual(bm.toCreate, [{ name: 'Свёкла', unitMode: 'per100g', kcalPerPiece: null, kcalPer100g: 80, nutrients: { protein: 0.8, fat: 0, carbs: 9 } }]); // first occurrence wins
+assert.deepEqual(bm.recipeDrafts[1].items, [{ name: 'Свёкла', quantity: 100, unit: 'g' }]);
+
+const badBulk = parseSharePayload('{"v":1,"type":"recipes","recipes":[42,{"name":""},{"name":"Ок","items":[["Яйцо",1,"pc",78],["Сыр",50,"g",null]],"portions":null,"weight":null,"text":""}]}');
+const bbm = mapRecipesImport(badBulk, [egg]); // malformed elements skipped with clear errors; the good recipe is kept
+assert.equal(bbm.recipeDrafts.length, 1); assert.deepEqual(bbm.toCreate, []);
+assert.ok(bbm.errors[0].includes('неверным форматом')); assert.ok(bbm.errors[1].includes('без названия')); assert.ok(bbm.errors[2].includes('ккал'));
+
+assert.throws(() => parseSharePayload('{"v":1,"type":"recipes"}'), /массивом/); // missing recipes field → clear error
+assert.throws(() => parseSharePayload('{"v":1,"type":"recipes","recipes":{"a":1}}'), /массивом/); // not an array → clear error
 

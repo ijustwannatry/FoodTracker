@@ -17,18 +17,35 @@ function importNutrients(n) {
 }
 const lookup = (m, id) => (m instanceof Map ? m.get(id) : m[id]);
 
-/** Serialize a recipe into the v1 share payload string; items with missing ingredients are skipped. */
-export function serializeRecipeShare(recipe, ingredientsById) {
-  const items = [];
-  for (const it of recipe.items ?? []) {
+// Item tuples for the v1 share format; items with missing ingredients are skipped.
+function itemTuples(items, ingredientsById) {
+  const tuples = [];
+  for (const it of items ?? []) {
     const ing = lookup(ingredientsById, it.ingredientId);
     if (!ing) continue;
     const kcal = it.unit === 'pc' ? ing.kcalPerPiece : ing.kcalPer100g;
     const tuple = [ing.name, it.quantity, it.unit, okNum(kcal) ? kcal : null];
     const n = exportNutrients(ing.nutrients); if (n) tuple.push(n);
-    items.push(tuple);
+    tuples.push(tuple);
   }
-  return JSON.stringify({ v: 1, type: 'recipe', name: recipe.name, items, portions: okNum(recipe.portions) ? recipe.portions : null, weight: okNum(recipe.cookedWeightG) ? recipe.cookedWeightG : null, text: typeof recipe.processText === 'string' ? recipe.processText : '' });
+  return tuples;
+}
+
+// Single-recipe payload body without the v/type envelope keys.
+function recipeShareBody(recipe, ingredientsById) {
+  return { name: recipe.name, items: itemTuples(recipe.items, ingredientsById), portions: okNum(recipe.portions) ? recipe.portions : null, weight: okNum(recipe.cookedWeightG) ? recipe.cookedWeightG : null, text: typeof recipe.processText === 'string' ? recipe.processText : '' };
+}
+
+/** Serialize a recipe into the v1 share payload string; items with missing ingredients are skipped. */
+export function serializeRecipeShare(recipe, ingredientsById) {
+  return JSON.stringify({ v: 1, type: 'recipe', ...recipeShareBody(recipe, ingredientsById) });
+}
+
+/** Serialize all recipes into one v1 bulk payload (type "recipes"); each element is a recipe body without the v/type keys. */
+export function serializeAllRecipesShare(recipes, ingredientsById) {
+  const list = [];
+  for (const r of recipes ?? []) if (r && typeof r === 'object') list.push(recipeShareBody(r, ingredientsById));
+  return JSON.stringify({ v: 1, type: 'recipes', recipes: list });
 }
 
 /** Serialize the ingredient catalog into the v1 share payload string. */
@@ -52,6 +69,7 @@ export function parseSharePayload(text) {
     if (!Array.isArray(p.items)) throw new Error('Поле items должно быть массивом'); return p;
   }
   if (p.type === 'catalog') { if (!Array.isArray(p.ingredients)) throw new Error('Поле ingredients должно быть массивом'); return p; }
+  if (p.type === 'recipes') { if (!Array.isArray(p.recipes)) throw new Error('Поле recipes должно быть массивом'); return p; }
   throw new Error('Неизвестный тип полезной нагрузки: ' + String(p.type));
 }
 
@@ -79,6 +97,23 @@ export function mapRecipeImport(payload, ingredients) {
     }
   }
   return { recipeDraft: { name: payload.name.trim(), items: draftItems, portions: okNum(payload.portions) ? payload.portions : null, cookedWeightG: okNum(payload.weight) ? payload.weight : null, processText: typeof payload.text === 'string' ? payload.text : '' }, matched: [...matched], toCreate: [...createMap.values()], errors, warnings };
+}
+
+/** Map a parsed bulk-recipes payload onto the catalog → { recipeDrafts, toCreate, errors, warnings }; first occurrence wins for auto-created ingredients. */
+export function mapRecipesImport(payload, ingredients) {
+  const drafts = [], createMap = new Map(), errors = [], warnings = [];
+  for (const r of payload.recipes ?? []) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) { errors.push('Рецепт с неверным форматом пропущен'); continue; }
+    if (typeof r.name !== 'string' || !r.name.trim()) { errors.push('Рецепт без названия пропущен'); continue; }
+    const label = `«${r.name.trim()}»: `;
+    if (!Array.isArray(r.items)) { errors.push(label + 'Поле items должно быть массивом — рецепт пропущен'); continue; }
+    const m = mapRecipeImport({ name: r.name, items: r.items, portions: r.portions, weight: r.weight, text: r.text }, [...ingredients, ...createMap.values()]);
+    for (const e of m.errors) errors.push(label + e);
+    for (const w of m.warnings) warnings.push(label + w);
+    for (const c of m.toCreate) if (!createMap.has(c.name)) createMap.set(c.name, c);
+    drafts.push(m.recipeDraft);
+  }
+  return { recipeDrafts: drafts, toCreate: [...createMap.values()], errors, warnings };
 }
 
 /** Map a parsed catalog payload onto the existing catalog → {additions, updates, errors}. */
