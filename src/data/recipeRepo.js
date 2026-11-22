@@ -4,7 +4,7 @@
 
 import { storage } from "./storage.js";
 import { generatePhotoId } from "./photo.js";
-import { putPhoto } from "./photoStore.js";
+import { getPhoto, putPhoto } from "./photoStore.js";
 import { isValidQuantity } from "../domain/validation.js";
 import { UNITS } from "../domain/units.js";
 
@@ -180,21 +180,26 @@ export function deleteRecipe(id) {
 
 /**
  * One-time startup migration (FT-50): move legacy embedded photos into IndexedDB.
- * A record with a non-null `photo` and no `photoId` key gets its pixels stored under
- * a fresh id before the slimmed record is written, so a crash never loses data; on
- * failure the record stays untouched for the next start.
+ * A record whose blob is already stored under its photoId only has the embedded
+ * `photo` key dropped; otherwise pixels are written under the existing id or a fresh
+ * one before the slimmed record, so a crash never loses data; on failure the record
+ * stays untouched for the next start.
  * @returns {Promise<number>} number of migrated records
  */
 export async function migrateLegacyPhotos() {
   const list = loadAll();
   let migrated = 0;
   for (const recipe of list) {
-    if (!recipe.photo || recipe.photoId) continue; // no embedded photo, or a stored photo id is set
+    if (!recipe.photo) continue; // no embedded photo — nothing to migrate
     try {
-      const photoId = generatePhotoId();
-      await putPhoto(photoId, recipe.photo); // blob persisted before the record is slimmed
-      delete recipe.photo;
-      recipe.photoId = photoId;
+      const stored = recipe.photoId ? await getPhoto(recipe.photoId) : null;
+      if (stored) delete recipe.photo; // blob already in IndexedDB — just slim the record
+      else {
+        const photoId = recipe.photoId || generatePhotoId();
+        await putPhoto(photoId, recipe.photo); // blob persisted before the record is slimmed
+        delete recipe.photo;
+        recipe.photoId = photoId;
+      }
       migrated += 1;
     } catch {
       // transfer failed — leave this record untouched for the next start

@@ -301,6 +301,8 @@ export function renderRecipeForm(recipeId) {
       itemsTable.append(createItemRow(ing, () => {
         if (!itemsTable.querySelector(".item-row")) itemsTable.append(emptyHint);
         updatePreview(); // FT-43: row removed — recalculate the preview
+        const search = itemsTable.closest(".recipe-form")?.querySelector(".picker-search");
+        if (search) search.dispatchEvent(new Event("input")); // re-sync picker toggles
       }, preset));
     } else {
       itemsTable.append(unknownItemRow());

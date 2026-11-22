@@ -38,6 +38,15 @@ function errorLines(messages) {
   return messages.map((message) => el("p", "form-error", message));
 }
 
+/** Russian plural suffix for "рецепт": 1 -> "", 2-4 (not 12-14) -> "а", else "ов". @param {number} n */
+function recipePlural(n) {
+  const last = n % 10;
+  const tens = Math.floor(n / 10) % 10;
+  if (last === 1 && tens !== 1) return "";
+  if (last >= 2 && last <= 4 && tens !== 1) return "а";
+  return "ов";
+}
+
 /** Verbatim import instruction (FT-34): must match PLAN.md word for word. */
 const IMPORT_INSTRUCTION = `Как получить JSON из нейросети: Скопируйте промпт ниже нажав кнопку "Копировать промпт", вставьте в любую нейросеть и запишите свой рецепт. Скопируйте ответ нейросети и вставьте в окно ввода под кнопкой "Копировать промпт" и Нажмите кнопку "Разобрать". Другой способ - сканируйте/загрузите QR-код рецепта`;
 
@@ -74,7 +83,7 @@ export function renderImportScreen() {
       nodes.push(...[joinedLine("Будут созданы", preview.toCreate.map(kcalLabel)), joinedLine("Предупреждения", preview.warnings)].filter(Boolean));
       nodes.push(...errorLines(preview.errors));
       if (!creatable) { nodes.push(el("p", "muted", "Валидных позиций не осталось — создать рецепты нельзя.")); }
-      else nodes.push(applyButton(`Создать ${creatable} рецепт${creatable === 1 ? "" : (creatable < 5 && creatable > 0 ? "а" : "")}`, applyRecipes));
+      else nodes.push(applyButton(`Создать ${creatable} рецепт${recipePlural(creatable)}`, applyRecipes));
     }
     render(resultSlot, ...nodes);
   }
