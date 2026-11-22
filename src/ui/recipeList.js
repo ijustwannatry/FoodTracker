@@ -5,6 +5,7 @@
 import { el } from "./dom.js";
 import { listRecipes } from "../data/recipeRepo.js";
 import { listIngredients } from "../data/ingredientRepo.js";
+import { getPhoto } from "../data/photoStore.js";
 import { ceilUp, recipeTotalKcal } from "../domain/calculations.js";
 import { serializeAllRecipesShare } from "../share/shareFormat.js";
 import { openShareModal } from "./shareModal.js";
@@ -25,15 +26,19 @@ function navigate(hash) {
 function recipeRow(recipe, byId) {
   const total = ceilUp(recipeTotalKcal(recipe, byId));
 
-  const info = [el("span", "recipe-name", recipe.name), el("span", "muted", `${total} kcal`)];
-  if (recipe.photo) { // FT-32: thumbnail next to the name
-    const thumb = el("img", "recipe-thumb");
-    thumb.src = recipe.photo.thumb;
-    thumb.alt = "";
-    info.unshift(thumb);
+  const rowInfo = el("span", "recipe-row-info", el("span", "recipe-name", recipe.name), el("span", "muted", `${total} kcal`));
+
+  if (recipe.photoId) { // FT-50: thumbnail is fetched from IndexedDB after mount
+    getPhoto(recipe.photoId).then((data) => {
+      if (!rowInfo.isConnected || !data) return;
+      const thumb = el("img", "recipe-thumb");
+      thumb.src = data.thumb;
+      thumb.alt = "";
+      rowInfo.prepend(thumb);
+    }).catch(() => {});
   }
 
-  const row = el("button", "recipe-row", el("span", "recipe-row-info", ...info));
+  const row = el("button", "recipe-row", rowInfo);
   row.addEventListener("click", () => navigate(`#/recipe/${recipe.id}`));
   return row;
 }

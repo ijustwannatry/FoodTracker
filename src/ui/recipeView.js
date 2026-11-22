@@ -5,7 +5,8 @@ import { el, clear } from "./dom.js";
 import { getRecipe, updateRecipe } from "../data/recipeRepo.js";
 import { listIngredients } from "../data/ingredientRepo.js";
 import { ceilUp, itemKcal, kcalPer100g, kcalPerServing, nutrientsPer100g, nutrientsPerServing, recipeTotalKcal, recipeTotalNutrients, roundToTenth } from "../domain/calculations.js";
-import { processPhotoFile, StorageLimitError } from "../data/photo.js";
+import { generatePhotoId, processPhotoFile } from "../data/photo.js";
+import { deletePhoto, getPhoto, putPhoto } from "../data/photoStore.js";
 import { openShareModal } from "./shareModal.js";
 import { serializeRecipeShare } from "../share/shareFormat.js";
 
@@ -72,13 +73,15 @@ export function renderRecipeView(id) {
 
   const nodes = [el("h1", "", recipe.name)];
 
-  // FT-32: full photo with add / replace / delete controls (persisted immediately).
+  // FT-50: full photo from IndexedDB "ft-photos" with add / replace / delete controls.
   const fileInput = el("input", "recipe-photo-input");
   fileInput.type = "file";
   fileInput.accept = "image/*";
   fileInput.hidden = true;
 
-  let photo = recipe.photo ?? null;
+  let photoId = recipe.photoId ?? null;
+  let photoData = null; // {full, thumb} dataURLs loaded from IndexedDB when a photo exists
+  let photoLoaded = false; // set once the stored blob has been fetched (or found absent)
   const errorLine = el("p", "form-error");
   const photoBlock = el("div", "recipe-photo");
 
@@ -90,25 +93,40 @@ export function renderRecipeView(id) {
   async function pickPhoto() {
     const file = fileInput.files?.[0];
     if (!file) return;
-    let next = null;
     try {
-      next = await processPhotoFile(file);
-      const updated = updateRecipe(id, { photo: next });
+      const next = await processPhotoFile(file);
+      const newId = generatePhotoId();
+      await putPhoto(newId, next); // pixels persisted before the record is updated
+      const updated = updateRecipe(id, { photoId: newId });
       setPhotoError(updated ? "" : "Рецепт не найден.");
-      if (updated) photo = next;
+      if (updated) {
+        const previousId = photoId;
+        photoId = newId;
+        photoData = next;
+        photoLoaded = true;
+        if (previousId) deletePhoto(previousId).catch(() => {}); // best-effort cleanup of the replaced blob
+      }
     } catch (err) {
-      setPhotoError(err instanceof StorageLimitError ? "Хранилище почти заполнено — фото не сохранено." : `Не удалось обработать фото: ${err.message}`);
+      setPhotoError(`Не удалось обработать фото: ${err.message}`);
     } finally {
       fileInput.value = "";
       renderPhoto();
     }
   }
 
-  function removePhoto() {
+  async function removePhoto() {
     try {
-      const updated = updateRecipe(id, { photo: null });
-      if (updated) photo = null;
-      setPhotoError(updated ? "" : "Рецепт не найден.");
+      const previousId = photoId;
+      const updated = updateRecipe(id, { photoId: null }); // record slimmed before the blob is removed
+      if (updated) {
+        photoId = null;
+        photoData = null;
+        photoLoaded = true;
+        setPhotoError("");
+        if (previousId) deletePhoto(previousId).catch(() => {});
+      } else {
+        setPhotoError("Рецепт не найден.");
+      }
     } catch (err) {
       setPhotoError(`Не удалось удалить фото: ${err.message}`);
     } finally {
@@ -118,15 +136,17 @@ export function renderRecipeView(id) {
 
   function renderPhoto() {
     clear(photoBlock);
-    if (photo) {
+    if (photoData) {
       const img = el("img", "recipe-photo-full");
-      img.src = photo.full;
+      img.src = photoData.full;
       img.alt = `Фото блюда «${recipe.name}»`;
       const replaceBtn = el("button", "", "Заменить фото");
       replaceBtn.addEventListener("click", () => fileInput.click());
       const deleteBtn = el("button", "", "Удалить фото");
       deleteBtn.addEventListener("click", removePhoto);
       photoBlock.append(img, el("div", "recipe-photo-actions", replaceBtn, deleteBtn), errorLine, fileInput);
+    } else if (photoId && !photoLoaded) {
+      photoBlock.append(el("p", "muted", "Фото загружается…"), errorLine, fileInput);
     } else {
       const addBtn = el("button", "", "Добавить фото");
       addBtn.addEventListener("click", () => fileInput.click());
@@ -137,6 +157,22 @@ export function renderRecipeView(id) {
   fileInput.addEventListener("change", pickPhoto);
   renderPhoto();
   nodes.push(photoBlock);
+
+  // FT-50: stored pixels are fetched from IndexedDB after mount; re-render when ready.
+  if (photoId) {
+    const loadedId = photoId;
+    getPhoto(loadedId).then((data) => {
+      if (!photoBlock.isConnected || photoId !== loadedId) return; // screen left or id changed meanwhile
+      photoData = data ?? null;
+      photoLoaded = true;
+      renderPhoto();
+    }).catch(() => {
+      if (photoBlock.isConnected && photoId === loadedId) {
+        photoLoaded = true;
+        renderPhoto();
+      }
+    });
+  }
 
   // Portion / cooked weight fields are shown only with a positive value.
   if (recipe.portions !== null && recipe.portions > 0) {

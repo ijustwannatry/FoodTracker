@@ -1,26 +1,10 @@
 // Client-side recipe photo handling: resize a picked file via canvas into JPEG
-// dataURLs (full <= 640 px, thumb <= 96 px) and guard localStorage capacity before
-// storing. Photos live inside the recipe record as {full, thumb}; no separate files.
-
-import { storage } from "./storage.js";
+// dataURLs (full <= 640 px, thumb <= 96 px). Pixels are stored in the IndexedDB
+// database "ft-photos" keyed by photoId; recipe records hold only the id.
 
 const FULL_MAX_EDGE = 640; // px, long side of the full-size photo
 const THUMB_MAX_EDGE = 96; // px, long side of the thumbnail
 const JPEG_QUALITY = 0.75;
-
-/** ~4 MB of used localStorage: beyond this a new photo is refused (warned). */
-export const STORAGE_LIMIT_BYTES = 4 * 1024 * 1024;
-
-/** Thrown when storing a photo would push total usage past STORAGE_LIMIT_BYTES. */
-export class StorageLimitError extends Error {
-  /** @param {{usedBytes: number, projectedBytes: number}} detail */
-  constructor(detail) {
-    super(`storage near capacity (${detail.projectedBytes} of ${STORAGE_LIMIT_BYTES} bytes); photo not stored`);
-    this.name = "StorageLimitError";
-    this.usedBytes = detail.usedBytes;
-    this.projectedBytes = detail.projectedBytes;
-  }
-}
 
 /** @typedef {{full: string, thumb: string}} PhotoData both values are JPEG dataURLs */
 
@@ -76,23 +60,4 @@ export function processPhotoFile(file) {
     full: toDataUrl(image, FULL_MAX_EDGE),
     thumb: toDataUrl(image, THUMB_MAX_EDGE),
   }));
-}
-
-/** @returns {number} estimated bytes used by all `ft:`-prefixed localStorage keys */
-export function storageUsedBytes() {
-  let total = 0;
-  for (let i = 0; i < localStorage.length; i += 1) {
-    const key = localStorage.key(i);
-    if (!key || !key.startsWith(storage.prefix)) continue;
-    const value = localStorage.getItem(key);
-    total += value ? value.length : 0;
-  }
-  return total;
-}
-
-/** Refuse to store `photo` when projected usage would exceed the ~4 MB limit. */
-export function assertPhotoFits(photo) {
-  const usedBytes = storageUsedBytes();
-  const projectedBytes = usedBytes + photo.full.length + photo.thumb.length;
-  if (projectedBytes > STORAGE_LIMIT_BYTES) throw new StorageLimitError({ usedBytes, projectedBytes });
 }
