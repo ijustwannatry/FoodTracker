@@ -3,7 +3,8 @@
 // totals are always computed from ingredients on read.
 
 import { storage } from "./storage.js";
-import { assertPhotoFits } from "./photo.js";
+import { generatePhotoId } from "./photo.js";
+import { putPhoto } from "./photoStore.js";
 import { isValidQuantity } from "../domain/validation.js";
 import { UNITS } from "../domain/units.js";
 
@@ -25,7 +26,7 @@ const ALLOWED_UNITS = Object.values(UNITS); // ["g", "ml", "pc"]
  * @property {number|null} portions - >= 0, or null when unset
  * @property {number|null} cookedWeightG - grams of finished dish, >= 0, or null
  * @property {string} processText - cooking instructions
- * @property {{full: string, thumb: string}|null} photo - JPEG dataURL pair, or null when absent
+ * @property {string|null} photoId - id of the stored photo in IndexedDB "ft-photos", or null when absent
  * @property {number} createdAt - ms timestamp
  * @property {number} updatedAt - ms timestamp
  */
@@ -86,18 +87,11 @@ function normalizeName(name, label = "name") {
   return result;
 }
 
-/** @returns {boolean} true when the value is a base64 JPEG dataURL */
-function isJpegDataUrl(value) {
-  return typeof value === "string" && value.startsWith("data:image/jpeg;base64,");
-}
-
-/** Validate the optional photo payload: both full and thumb must be JPEG dataURLs. */
-function normalizePhoto(photo) {
-  if (photo === undefined || photo === null) return null;
-  if (!isJpegDataUrl(photo.full) || !isJpegDataUrl(photo.thumb)) {
-    throw new Error("recipe: photo must be {full, thumb} JPEG dataURLs");
-  }
-  return { full: photo.full, thumb: photo.thumb };
+/** Validate the optional photo id: a non-empty string, or null when absent. */
+function normalizePhotoId(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string" || value.trim() === "") throw new Error("recipe: photoId must be a non-empty string");
+  return value;
 }
 
 /**
@@ -120,7 +114,7 @@ export function getRecipe(id) {
 /**
  * Create a recipe and persist it. The returned entity carries the generated id
  * and createdAt/updatedAt timestamps. Throws on invalid input (empty name, bad items).
- * @param {{name: string, items?: RecipeItem[], portions?: number|null, cookedWeightG?: number|null, processText?: string, photo?: {full: string, thumb: string}|null}} data
+ * @param {{name: string, items?: RecipeItem[], portions?: number|null, cookedWeightG?: number|null, processText?: string, photoId?: string|null}} data
  * @returns {Recipe}
  */
 export function addRecipe(data) {
@@ -131,11 +125,10 @@ export function addRecipe(data) {
   const portions = normalizeOptionalNumber(data.portions, "portions");
   const cookedWeightG = normalizeOptionalNumber(data.cookedWeightG, "cookedWeightG");
   const processText = typeof data.processText === "string" ? data.processText : "";
-  const photo = normalizePhoto(data.photo);
-  if (photo) assertPhotoFits(photo);
+  const photoId = normalizePhotoId(data.photoId ?? null);
 
   const now = Date.now();
-  const recipe = { id: generateRecipeId(), name, items, portions, cookedWeightG, processText, photo, createdAt: now, updatedAt: now };
+  const recipe = { id: generateRecipeId(), name, items, portions, cookedWeightG, processText, photoId, createdAt: now, updatedAt: now };
 
   const list = loadAll();
   list.push(recipe);
@@ -147,7 +140,7 @@ export function addRecipe(data) {
  * Update an existing recipe. Only known fields are applied and re-validated after merging;
  * updatedAt is refreshed.
  * @param {string} id
- * @param {{name?: string, items?: RecipeItem[], portions?: number|null, cookedWeightG?: number|null, processText?: string, photo?: {full: string, thumb: string}|null}} patch
+ * @param {{name?: string, items?: RecipeItem[], portions?: number|null, cookedWeightG?: number|null, processText?: string, photoId?: string|null}} patch
  * @returns {Recipe|null} updated entity, or null when the id is not found; throws on invalid values
  */
 export function updateRecipe(id, patch = {}) {
@@ -162,11 +155,9 @@ export function updateRecipe(id, patch = {}) {
   const portions = "portions" in patch ? normalizeOptionalNumber(patch.portions, "portions") : current.portions;
   const cookedWeightG = "cookedWeightG" in patch ? normalizeOptionalNumber(patch.cookedWeightG, "cookedWeightG") : current.cookedWeightG;
   const processText = "processText" in patch ? (typeof patch.processText === "string" ? patch.processText : "") : current.processText;
-  const hasNewPhoto = "photo" in patch;
-  const photo = hasNewPhoto ? normalizePhoto(patch.photo) : (current.photo ?? null);
-  if (hasNewPhoto && photo) assertPhotoFits(photo);
+  const photoId = "photoId" in patch ? normalizePhotoId(patch.photoId) : (current.photoId ?? null);
 
-  const updated = { ...current, name, items, portions, cookedWeightG, processText, photo, updatedAt: Date.now() };
+  const updated = { ...current, name, items, portions, cookedWeightG, processText, photoId, updatedAt: Date.now() };
   list[index] = updated;
   saveAll(list);
   return updated;
@@ -185,4 +176,30 @@ export function deleteRecipe(id) {
   list.splice(index, 1);
   saveAll(list);
   return true;
+}
+
+/**
+ * One-time startup migration (FT-50): move legacy embedded photos into IndexedDB.
+ * A record with a non-null `photo` and no `photoId` key gets its pixels stored under
+ * a fresh id before the slimmed record is written, so a crash never loses data; on
+ * failure the record stays untouched for the next start.
+ * @returns {Promise<number>} number of migrated records
+ */
+export async function migrateLegacyPhotos() {
+  const list = loadAll();
+  let migrated = 0;
+  for (const recipe of list) {
+    if (!recipe.photo || recipe.photoId) continue; // no embedded photo, or a stored photo id is set
+    try {
+      const photoId = generatePhotoId();
+      await putPhoto(photoId, recipe.photo); // blob persisted before the record is slimmed
+      delete recipe.photo;
+      recipe.photoId = photoId;
+      migrated += 1;
+    } catch {
+      // transfer failed — leave this record untouched for the next start
+    }
+  }
+  if (migrated > 0) saveAll(list);
+  return migrated;
 }

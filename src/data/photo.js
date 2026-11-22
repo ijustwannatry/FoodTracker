@@ -24,6 +24,15 @@ export class StorageLimitError extends Error {
 
 /** @typedef {{full: string, thumb: string}} PhotoData both values are JPEG dataURLs */
 
+/** Generate a unique photo id with the `ph_` prefix (same scheme as recipe ids). */
+export function generatePhotoId() {
+  const rand =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().replace(/-/g, "")
+      : Math.random().toString(36).slice(2, 10);
+  return `ph_${rand}`;
+}
+
 /** Load a File into an HTMLImageElement (object URL revoked on completion). */
 function loadImage(file) {
   return new Promise((resolve, reject) => {
