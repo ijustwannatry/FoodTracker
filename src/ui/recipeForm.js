@@ -5,7 +5,8 @@ import { allowedUnitsFor } from "../domain/units.js";
 import { isValidQuantity } from "../domain/validation.js";
 import { getIngredient } from "../data/ingredientRepo.js";
 import { getRecipe, addRecipe, updateRecipe } from "../data/recipeRepo.js";
-import { processPhotoFile, StorageLimitError } from "../data/photo.js";
+import { generatePhotoId, processPhotoFile } from "../data/photo.js";
+import { deletePhoto, getPhoto, putPhoto } from "../data/photoStore.js";
 import { ceilUp, kcalPer100g, kcalPerServing, nutrientsPer100g, nutrientsPerServing, recipeTotalKcal, recipeTotalNutrients, roundToTenth } from "../domain/calculations.js";
 import { createIngredientPicker } from "./ingredientPicker.js";
 import { setRecipeDraftSaver, clearRecipeDraftSaver } from "./router.js";
@@ -175,8 +176,12 @@ export function renderRecipeForm(recipeId) {
   if (draft) nameInput.value = draft.name ?? "";
   else if (existing) nameInput.value = existing.name;
 
-  // FT-32: recipe photo — add/replace/delete before save; kept in memory here.
-  let photo = existing ? (existing.photo ?? null) : null;
+  // FT-50: the recipe photo lives in IndexedDB "ft-photos"; the record stores only its id.
+  const savedPhotoId = existing ? (existing.photoId ?? null) : null;
+  let pendingPhoto = null; // new {full, thumb} blob picked from a file, not yet saved
+  let deleteSaved = false; // user chose to drop the stored photo before saving
+  let savedPhoto = null; // pixels of the stored photo, loaded for preview in edit mode
+  let photoLoaded = !editing || !savedPhotoId; // create mode: nothing to load
 
   const fileInput = el("input", "recipe-photo-input");
   fileInput.type = "file";
@@ -185,22 +190,49 @@ export function renderRecipeForm(recipeId) {
 
   const photoContent = el("div", "recipe-photo-content");
 
-  function renderPhotoRow() {
-    clear(photoContent);
-    if (!photo) {
-      const addBtn = el("button", "", "Добавить фото");
-      addBtn.addEventListener("click", () => fileInput.click());
-      photoContent.append(addBtn);
-      return;
-    }
+  /** Preview controls for a photo blob: image plus replace/delete buttons. @param {object} data PhotoData */
+  function photoPreview(data, onDelete) {
     const img = el("img", "recipe-photo-preview");
-    img.src = photo.full;
+    img.src = data.full;
     img.alt = "Фото блюда";
     const replaceBtn = el("button", "", "Заменить фото");
     replaceBtn.addEventListener("click", () => fileInput.click());
     const deleteBtn = el("button", "", "Удалить фото");
-    deleteBtn.addEventListener("click", () => { photo = null; renderPhotoRow(); });
-    photoContent.append(img, replaceBtn, deleteBtn);
+    deleteBtn.addEventListener("click", onDelete);
+    return [img, replaceBtn, deleteBtn];
+  }
+
+  function renderPhotoRow() {
+    clear(photoContent);
+    if (pendingPhoto) {
+      photoContent.append(...photoPreview(pendingPhoto, () => { pendingPhoto = null; renderPhotoRow(); }));
+      return;
+    }
+    if (!deleteSaved && savedPhoto) {
+      photoContent.append(...photoPreview(savedPhoto, () => { deleteSaved = true; renderPhotoRow(); }));
+      return;
+    }
+    if (savedPhotoId && !photoLoaded) { // stored blob still being fetched from IndexedDB
+      photoContent.append(el("p", "muted", "Фото загружается…"));
+      return;
+    }
+    const addBtn = el("button", "", "Добавить фото");
+    addBtn.addEventListener("click", () => fileInput.click());
+    photoContent.append(addBtn);
+  }
+
+  if (savedPhotoId) { // FT-50: load the stored pixels for the preview after mount
+    getPhoto(savedPhotoId).then((data) => {
+      if (!photoContent.isConnected) return;
+      savedPhoto = data ?? null; // absent blob keeps the id — picking a new photo replaces it
+      photoLoaded = true;
+      renderPhotoRow();
+    }).catch(() => {
+      if (photoContent.isConnected) {
+        photoLoaded = true;
+        renderPhotoRow();
+      }
+    });
   }
 
   fileInput.addEventListener("change", async () => {
@@ -208,7 +240,8 @@ export function renderRecipeForm(recipeId) {
     if (!file) return;
     fileInput.value = "";
     try {
-      photo = await processPhotoFile(file);
+      pendingPhoto = await processPhotoFile(file);
+      deleteSaved = false; // a new photo replaces the stored one, undoing a "delete" choice
     } catch (err) {
       showError(`Не удалось обработать фото: ${err.message}`);
       return;
@@ -338,7 +371,10 @@ export function renderRecipeForm(recipeId) {
     errorLine.textContent = message;
   }
 
-  function save() {
+  let saving = false; // FT-50: save is async now — block double-click duplicates
+
+  async function save() {
+    if (saving) return;
     const name = nameInput.value.trim();
     if (!name) return showError("Название рецепта не может быть пустым.");
     const { items, error } = collectItems(itemsTable);
@@ -347,13 +383,29 @@ export function renderRecipeForm(recipeId) {
     if (portions.error) return showError(portions.error);
     const weight = readOptionalNumber(weightInput, "Готовое блюдо, г");
     if (weight.error) return showError(weight.error);
+
+    saving = true;
+    let photoId = savedPhotoId ?? null;
+    const staleIds = []; // blobs to remove once the record is persisted
     try {
-      if (editing) updateRecipe(recipeId, { name, items, portions: portions.value, cookedWeightG: weight.value, processText: processText.value, photo });
-      else addRecipe({ name, items, portions: portions.value, cookedWeightG: weight.value, processText: processText.value, photo });
+      if (pendingPhoto) {
+        const newId = generatePhotoId();
+        await putPhoto(newId, pendingPhoto); // pixels persisted before the record is updated
+        if (savedPhotoId) staleIds.push(savedPhotoId);
+        photoId = newId;
+      } else if (deleteSaved && savedPhotoId) {
+        photoId = null;
+        staleIds.push(savedPhotoId);
+      }
+      const data = { name, items, portions: portions.value, cookedWeightG: weight.value, processText: processText.value, photoId };
+      if (editing) updateRecipe(recipeId, data);
+      else addRecipe(data);
     } catch (err) {
-      const message = err instanceof StorageLimitError ? "Хранилище почти заполнено — фото не сохранено." : `Не удалось сохранить рецепт: ${err.message}`;
-      return showError(message);
+      saving = false;
+      return showError(`Не удалось сохранить рецепт: ${err.message}`);
     }
+
+    for (const staleId of staleIds) deletePhoto(staleId).catch(() => {}); // best-effort cleanup after persist
     clearRecipeDraftSaver(); // FT-38: no re-save after a successful save
     sessionStorage.removeItem(draftKey(recipeId)); // FT-38: clear the draft
     navigate("#/recipes");
