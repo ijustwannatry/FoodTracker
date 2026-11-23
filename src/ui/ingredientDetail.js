@@ -1,10 +1,11 @@
 // Ingredient detail card (route #/ingredient/{id}): view kcal + nutrients, inline edit via the shared form from FT-11.
 
 import { el, render } from "./dom.js";
-import { getIngredient, updateIngredient } from "../data/ingredientRepo.js";
+import { countIngredientUsage, deleteIngredient, getIngredient, updateIngredient } from "../data/ingredientRepo.js";
 import { createIngredientForm } from "./ingredientCatalog.js";
 import { serializeCatalogShare } from "../share/shareFormat.js";
 import { openShareModal } from "./shareModal.js";
+import { openConfirmModal } from "./warningModal.js";
 
 const NUTRIENT_ROWS = [
   ["protein", "Белки"],
@@ -36,6 +37,13 @@ function updateScreen(id, editing = false) {
   render(document.querySelector("#app"), ...renderIngredientDetail(id, editing));
 }
 
+/** Confirm-modal heading for deletion; singular form at N = 1, «Удалить ингредиент из справочника?» when unused. @param {number} n affected recipes */
+function deleteWarningTitle(n) {
+  if (n === 0) return "Удалить ингредиент из справочника?";
+  if (n === 1) return "Ингредиент используется в 1 рецепте и будет удалён из него";
+  return `Ингредиент используется в ${n} рецептах и будет удалён из них`;
+}
+
 /** View mode: name, type, kcal, nutrients table, actions. @param {object} ing ingredient */
 function viewMode(ing) {
   const editBtn = el("button", "", "Редактировать");
@@ -43,13 +51,21 @@ function viewMode(ing) {
   // Single-ingredient catalog payload (AGENTS.md §12); the share modal provides QR + copy button.
   const exportBtn = el("button", "", "Экспорт JSON");
   exportBtn.addEventListener("click", () => openShareModal(`Ингредиент: ${ing.name}`, serializeCatalogShare([ing])));
+  // FT-53: guarded deletion — the confirm modal shows how many recipes lose their items (AGENTS.md §2).
+  const deleteBtn = el("button", "btn-danger", "Удалить");
+  deleteBtn.addEventListener("click", () => {
+    openConfirmModal(deleteWarningTitle(countIngredientUsage(ing.id)), [
+      { label: "Удалить", className: "btn-danger", onClick: () => { deleteIngredient(ing.id); navigate("#/ingredients"); } },
+      { label: "Отмена" },
+    ]);
+  });
   const backBtn = el("button", "", "Назад к справочнику");
   backBtn.addEventListener("click", () => navigate("#/ingredients"));
   return [
     el("h1", "", ing.name),
     el("p", "muted", `${ing.unitMode === "perPiece" ? "Штучный ингредиент" : "На 100 г/мл"} · ${kcalText(ing)}`),
     nutrientTable(ing.nutrients),
-    el("div", "screen-actions", editBtn, exportBtn, backBtn),
+    el("div", "screen-actions", editBtn, exportBtn, deleteBtn, backBtn),
   ];
 }
 
