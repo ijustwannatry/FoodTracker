@@ -33,6 +33,12 @@ a { color: #2f6fed; }
 .recipe-name { font-weight: 600; overflow-wrap: anywhere; }
 .empty-state { padding: 16px; background: #fff; border: 1px dashed #cdd5de; border-radius: 8px; text-align: center; margin-bottom: 16px; }
 
+/* FT-56: uniform recipe list rows — fixed grid columns thumb | name (ellipsis) | metrics */
+.recipe-list-row { display: grid; width: 100%; grid-template-columns: 48px minmax(0, 1fr) 120px; }
+.recipe-thumb-cell { width: 48px; height: 48px; }
+.recipe-list-row .recipe-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recipe-metrics { text-align: right; }
+
 /* FT-11: ingredient catalog form */
 .ing-form { max-width: 420px; background: #fff; border: 1px solid #cdd5de; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
 .form-field { display: block; margin-bottom: 10px; }

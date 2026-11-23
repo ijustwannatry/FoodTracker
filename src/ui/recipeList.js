@@ -26,19 +26,19 @@ function navigate(hash) {
 function recipeRow(recipe, byId) {
   const total = ceilUp(recipeTotalKcal(recipe, byId));
 
-  const rowInfo = el("span", "recipe-row-info", el("span", "recipe-name", recipe.name), el("span", "muted", `${total} kcal`));
-
+  // FT-56: fixed three-column grid (thumb | name | metrics) keeps every row the same width.
+  const thumbCell = el("span", "recipe-thumb-cell");
   if (recipe.photoId) { // FT-50: thumbnail is fetched from IndexedDB after mount
     getPhoto(recipe.photoId).then((data) => {
-      if (!rowInfo.isConnected || !data) return;
+      if (!thumbCell.isConnected || !data) return;
       const thumb = el("img", "recipe-thumb");
       thumb.src = data.thumb;
       thumb.alt = "";
-      rowInfo.prepend(thumb);
+      thumbCell.replaceWith(thumb);
     }).catch(() => {});
   }
 
-  const row = el("button", "recipe-row", rowInfo);
+  const row = el("button", "recipe-row recipe-list-row", thumbCell, el("span", "recipe-name", recipe.name), el("span", "muted recipe-metrics", `${total} kcal`));
   row.addEventListener("click", () => navigate(`#/recipe/${recipe.id}`));
   return row;
 }
