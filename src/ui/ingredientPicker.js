@@ -19,10 +19,11 @@ function kcalText(ing) {
 
 /** One search-result row: a "+"/"−" toggle and an eye button opening the ingredient card. @param {boolean} added true if the ingredient is in the recipe */
 function pickerRow(ing, added, onToggle) {
-  const toggle = el("button", "picker-toggle", added ? "−" : "+");
+  // FT-54: one shared icon-btn class for identical size with the eye button.
+  const toggle = el("button", "icon-btn picker-toggle", added ? "−" : "+");
   toggle.title = added ? "Убрать из рецепта" : "Добавить в рецепт";
   toggle.addEventListener("click", () => onToggle(ing.id, added));
-  const eye = el("button", "eye-btn", "👁");
+  const eye = el("button", "icon-btn eye-btn", "👁");
   eye.title = "Открыть карточку ингредиента";
   eye.addEventListener("click", () => { window.location.hash = `#/ingredient/${ing.id}`; });
   // FT-39: "+"/"−" and the eye icon form one group at the right edge of the row.

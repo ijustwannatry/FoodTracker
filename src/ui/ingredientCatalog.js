@@ -97,7 +97,8 @@ export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Со
     "form",
     "ing-form",
     field("Название", nameInput),
-    el("div", "form-row", el("label", "", pieceRadio, "за штуку"), el("label", "", weightRadio, "на 100 г/мл")),
+    // FT-54: unit-mode row follows the recipe-form scheme — caption left, controls right.
+    el("div", "form-field", el("span", "", "Единица"), el("div", "form-row", el("label", "", pieceRadio, "за штуку"), el("label", "", weightRadio, "на 100 г/мл"))),
     field(kcalCaption, kcalInput),
     ...NUTRIENT_FIELDS.map(([key, label]) => field(`${label}, г`, nutrientInputs[key])),
     errorEl,

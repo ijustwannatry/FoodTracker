@@ -38,6 +38,9 @@ a { color: #2f6fed; }
 .form-field { display: block; margin-bottom: 10px; }
 .form-row { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
 .form-row input[type="radio"] { width: auto; padding: 0; border: none; background: transparent; }
+/* FT-54: ingredient form fields mirror the recipe form — label left, input right */
+.ing-form .form-field { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; column-gap: 12px; }
+.ing-form .form-field .form-row { margin-bottom: 0; }
 .form-error { color: #b3261e; font-size: 0.9rem; min-height: 1.5em; margin: 8px 0; }
 
 /* FT-12: ingredient detail card */
@@ -59,7 +62,9 @@ a { color: #2f6fed; }
 .picker-add { margin-top: 8px; }
 
 /* FT-27: picker toggle button and added-row highlight */
-.picker-toggle { flex-shrink: 0; width: 36px; padding: 6px 0; background: #fff; color: #2f6fed; border-color: #cdd5de; }
+/* FT-54: one icon button class — identical size for the picker toggle and eye */
+.icon-btn { flex-shrink: 0; width: 36px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #fff; border-color: #cdd5de; }
+.picker-toggle { color: #2f6fed; }
 .picker-added { background: #e8f1fd; border-color: #9cc0f5; }
 /* FT-39: "+"/"−" toggle and eye icon grouped at the right edge of a picker row */
 .picker-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -90,7 +95,7 @@ a { color: #2f6fed; }
 .confirm-modal-content { width: calc(100% - 32px); max-width: 420px; background: #fff; border-radius: 8px; padding: 20px; }
 .confirm-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .btn-danger { background: #b3261e; border-color: #b3261e; }
-.eye-btn { flex-shrink: 0; width: 34px; padding: 6px 0; font-size: 0.95rem; line-height: 1; background: #fff; color: #38424e; border-color: #cdd5de; }
+.eye-btn { font-size: 0.95rem; line-height: 1; color: #38424e; }
 
 /* FT-32: recipe photo in form, view and list */
 .recipe-photo-content { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
