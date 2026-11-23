@@ -6,7 +6,8 @@ import { el } from "./dom.js";
 import { listRecipes } from "../data/recipeRepo.js";
 import { listIngredients } from "../data/ingredientRepo.js";
 import { getPhoto } from "../data/photoStore.js";
-import { ceilUp, recipeTotalKcal } from "../domain/calculations.js";
+import { ceilUp, kcalPer100g, kcalPerServing, recipeTotalKcal } from "../domain/calculations.js";
+import { isValidQuantity } from "../domain/validation.js";
 import { serializeAllRecipesShare } from "../share/shareFormat.js";
 import { openShareModal } from "./shareModal.js";
 
@@ -22,9 +23,23 @@ function navigate(hash) {
   window.location.hash = hash;
 }
 
+/** FT-57: metric lines for one list row — total always; weight / per-100 g / per serving only when their data is > 0. */
+function metricLines(rawTotal, recipe) {
+  const lines = [`${ceilUp(rawTotal)} kcal`];
+
+  if (isValidQuantity(recipe.cookedWeightG) && recipe.cookedWeightG > 0) {
+    lines.push(`${recipe.cookedWeightG} г`, `${kcalPer100g(rawTotal, recipe.cookedWeightG)} ккал/100г`);
+  }
+
+  const perServing = kcalPerServing(rawTotal, recipe.portions);
+  if (perServing !== null) lines.push(`${perServing} ккал/порцию`);
+
+  return lines;
+}
+
 /** One compact row — the whole row is a button that opens the recipe (FT-33). */
 function recipeRow(recipe, byId) {
-  const total = ceilUp(recipeTotalKcal(recipe, byId));
+  const rawTotal = recipeTotalKcal(recipe, byId);
 
   // FT-56: fixed three-column grid (thumb | name | metrics) keeps every row the same width.
   const thumbCell = el("span", "recipe-thumb-cell");
@@ -38,7 +53,10 @@ function recipeRow(recipe, byId) {
     }).catch(() => {});
   }
 
-  const row = el("button", "recipe-row recipe-list-row", thumbCell, el("span", "recipe-name", recipe.name), el("span", "muted recipe-metrics", `${total} kcal`));
+  // FT-57: total kcal always; weight and per-100 g / per-serving values only when their data is > 0.
+  const metrics = el("span", "muted recipe-metrics", ...metricLines(rawTotal, recipe).map((line) => el("span", "recipe-metric", line)));
+
+  const row = el("button", "recipe-row recipe-list-row", thumbCell, el("span", "recipe-name", recipe.name), metrics);
   row.addEventListener("click", () => navigate(`#/recipe/${recipe.id}`));
   return row;
 }
