@@ -25,7 +25,7 @@ function navigate(hash) {
 
 /** FT-57: metric lines for one list row — total always; weight / per-100 g / per serving only when their data is > 0. */
 function metricLines(rawTotal, recipe) {
-  const lines = [`${ceilUp(rawTotal)} kcal`];
+  const lines = [`${ceilUp(rawTotal)} ккал`];
 
   if (isValidQuantity(recipe.cookedWeightG) && recipe.cookedWeightG > 0) {
     lines.push(`${recipe.cookedWeightG} г`, `${kcalPer100g(rawTotal, recipe.cookedWeightG)} ккал/100г`);
