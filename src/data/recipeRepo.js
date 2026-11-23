@@ -164,7 +164,7 @@ export function updateRecipe(id, patch = {}) {
 }
 
 /**
- * Delete a recipe by id. (Ingredient deletion is not supported in v1 — recipes are.)
+ * Delete a recipe by id.
  * @param {string} id
  * @returns {boolean} true when a recipe was removed, false when the id is not found
  */
@@ -176,6 +176,30 @@ export function deleteRecipe(id) {
   list.splice(index, 1);
   saveAll(list);
   return true;
+}
+
+/**
+ * Remove every item referencing the given ingredient id from all recipes (FT-52 cascade).
+ * Each affected recipe's updatedAt is refreshed and the list is persisted only when at
+ * least one recipe changed, so unused ingredients leave no side effects.
+ * @param {string} ingredientId
+ * @returns {number} number of recipes whose items were removed
+ */
+export function removeIngredientItems(ingredientId) {
+  const list = loadAll();
+
+  let affected = 0;
+  for (const recipe of list) {
+    if (!Array.isArray(recipe.items)) continue;
+    const kept = recipe.items.filter((item) => item.ingredientId !== ingredientId);
+    if (kept.length === recipe.items.length) continue;
+    recipe.items = kept;
+    recipe.updatedAt = Date.now();
+    affected += 1;
+  }
+
+  if (affected > 0) saveAll(list);
+  return affected;
 }
 
 /**

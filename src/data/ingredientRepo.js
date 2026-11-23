@@ -2,6 +2,7 @@
 // AGENTS.md §2 (Ingredient). Backed by the storage adapter; no DOM, no ui imports.
 
 import { storage } from "./storage.js";
+import { listRecipes, removeIngredientItems } from "./recipeRepo.js";
 import { isValidKcal, isValidNutrient } from "../domain/validation.js";
 
 const STORAGE_KEY = "ingredients";
@@ -158,6 +159,32 @@ export function updateIngredient(id, patch = {}) {
   list[index] = updated;
   saveAll(list);
   return updated;
+}
+
+/**
+ * Count recipes containing at least one item that references the given ingredient.
+ * @param {string} id
+ * @returns {number} number of affected recipes (0 when none or unknown id)
+ */
+export function countIngredientUsage(id) {
+  return listRecipes().filter((recipe) => Array.isArray(recipe.items) && recipe.items.some((item) => item.ingredientId === id)).length;
+}
+
+/**
+ * Delete an ingredient with cascade (AGENTS.md §2): its items are removed from every
+ * referencing recipe and each affected recipe's updatedAt is refreshed BEFORE the
+ * catalog entry disappears, so a crash can never leave dangling references in recipes.
+ * @param {string} id
+ * @returns {boolean} true when the ingredient existed and was removed; false for unknown ids (nothing changed)
+ */
+export function deleteIngredient(id) {
+  if (!getIngredient(id)) return false;
+
+  removeIngredientItems(id); // cascade first — recipes stay consistent even if deletion stops here
+
+  const list = loadAll();
+  saveAll(list.filter((item) => item.id !== id));
+  return true;
 }
 
 /**
