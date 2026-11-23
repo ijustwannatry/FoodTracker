@@ -2,12 +2,13 @@
 // and nutrient totals recomputed on every open from the current ingredient data.
 
 import { el, clear } from "./dom.js";
-import { getRecipe, updateRecipe } from "../data/recipeRepo.js";
+import { deleteRecipe, getRecipe, updateRecipe } from "../data/recipeRepo.js";
 import { listIngredients } from "../data/ingredientRepo.js";
 import { ceilUp, itemKcal, kcalPer100g, kcalPerServing, nutrientsPer100g, nutrientsPerServing, recipeTotalKcal, recipeTotalNutrients, roundToTenth } from "../domain/calculations.js";
 import { generatePhotoId, processPhotoFile } from "../data/photo.js";
 import { deletePhoto, getPhoto, putPhoto } from "../data/photoStore.js";
 import { openShareModal } from "./shareModal.js";
+import { openConfirmModal } from "./warningModal.js";
 import { serializeRecipeShare } from "../share/shareFormat.js";
 
 const UNIT_LABELS = { g: "г", ml: "мл", pc: "шт" };
@@ -198,9 +199,18 @@ export function renderRecipeView(id) {
   editBtn.addEventListener("click", () => navigate(`#/recipe/${id}/edit`));
   const shareBtn = el("button", "", "Поделиться");
   shareBtn.addEventListener("click", () => openShareModal(`Поделиться рецептом «${recipe.name}»`, serializeRecipeShare(recipe, byId)));
+  // FT-55: guarded deletion — the same red/blue confirm modal as the ingredient card (AGENTS.md §2);
+  // no delete control is added to recipe list rows, since a row itself is a button.
+  const deleteBtn = el("button", "btn-danger", "Удалить");
+  deleteBtn.addEventListener("click", () => {
+    openConfirmModal(`Удалить рецепт «${recipe.name}»?`, [
+      { label: "Удалить", className: "btn-danger", onClick: () => { deleteRecipe(id); navigate("#/recipes"); } },
+      { label: "Отмена" },
+    ]);
+  });
   const backBtn = el("button", "", "К списку рецептов");
   backBtn.addEventListener("click", () => navigate("#/recipes"));
-  nodes.push(el("div", "screen-actions", editBtn, shareBtn, backBtn));
+  nodes.push(el("div", "screen-actions", editBtn, shareBtn, deleteBtn, backBtn));
 
   return nodes;
 }
