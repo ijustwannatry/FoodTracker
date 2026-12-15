@@ -204,7 +204,12 @@ export function renderRecipeView(id) {
   const deleteBtn = el("button", "btn-danger", "Удалить");
   deleteBtn.addEventListener("click", () => {
     openConfirmModal(`Удалить рецепт «${recipe.name}»?`, [
-      { label: "Удалить", className: "btn-danger", onClick: () => { deleteRecipe(id); navigate("#/recipes"); } },
+      // FT-63: once the record is gone, the photo blob is removed best-effort — no orphans in "ft-photos".
+      { label: "Удалить", className: "btn-danger", onClick: () => {
+          const removedPhotoId = recipe.photoId ?? null;
+          if (deleteRecipe(id) && removedPhotoId) deletePhoto(removedPhotoId).catch(() => {});
+          navigate("#/recipes");
+        } },
       { label: "Отмена" },
     ]);
   });

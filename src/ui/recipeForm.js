@@ -403,10 +403,12 @@ export function renderRecipeForm(recipeId) {
     saving = true;
     let photoId = savedPhotoId ?? null;
     const staleIds = []; // blobs to remove once the record is persisted
+    let writtenPhotoId = null; // FT-63: pixels already persisted; removed again if the record save fails
     try {
       if (pendingPhoto) {
         const newId = generatePhotoId();
         await putPhoto(newId, pendingPhoto); // pixels persisted before the record is updated
+        writtenPhotoId = newId;
         if (savedPhotoId) staleIds.push(savedPhotoId);
         photoId = newId;
       } else if (deleteSaved && savedPhotoId) {
@@ -417,6 +419,7 @@ export function renderRecipeForm(recipeId) {
       if (editing) updateRecipe(recipeId, data);
       else addRecipe(data);
     } catch (err) {
+      if (writtenPhotoId) deletePhoto(writtenPhotoId).catch(() => {}); // FT-63: a failed save must not leave an orphan blob
       saving = false;
       return showError(`Не удалось сохранить рецепт: ${err.message}`);
     }
