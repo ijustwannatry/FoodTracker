@@ -3,7 +3,7 @@
 import { el, clear } from "./dom.js";
 import { allowedUnitsFor } from "../domain/units.js";
 import { isValidQuantity } from "../domain/validation.js";
-import { getIngredient } from "../data/ingredientRepo.js";
+import { getIngredient, listIngredients } from "../data/ingredientRepo.js";
 import { getRecipe, addRecipe, updateRecipe } from "../data/recipeRepo.js";
 import { generatePhotoId, processPhotoFile } from "../data/photo.js";
 import { deletePhoto, getPhoto, putPhoto } from "../data/photoStore.js";
@@ -131,14 +131,22 @@ function draftNumber(input) {
   return Number.isFinite(num) ? num : null;
 }
 
+/** FT-62: one Map of the catalog by id per loop — replaces per-row getIngredient
+ * (each call JSON.parses the whole catalog, so per-row lookups were O(n²)).
+ * @returns {Map<string, object>} */
+function catalogById() {
+  return new Map(listIngredients().map((ing) => [ing.id, ing]));
+}
+
 /** Read item rows into recipe items, reporting the first invalid quantity as an error string.
  * Rows without a known ingredient are skipped (missing reference → never crash).
  * @returns {{items: Array<{ingredientId: string, quantity: number, unit: string}>, error?: string}} */
 function collectItems(itemsTable) {
   const items = [];
+  const byId = catalogById(); // FT-62: one catalog read per loop instead of one per row
   for (const row of itemsTable.querySelectorAll(".item-row")) {
     const ingId = row.dataset.ingredientId;
-    if (!ingId || !getIngredient(ingId)) continue;
+    if (!ingId || !byId.get(ingId)) continue;
     const raw = row.querySelector(".item-qty").value.trim();
     const quantity = Number(raw);
     if (raw === "" || !isValidQuantity(quantity)) {
@@ -276,13 +284,12 @@ export function renderRecipeForm(recipeId) {
   /** FT-43: recompute the dish totals from the current form state into previewBlock. */
   function updatePreview() {
     const items = [];
-    const byId = {};
+    const byId = catalogById(); // FT-62: one catalog read per preview instead of one per row
     for (const row of itemsTable.querySelectorAll(".item-row")) {
       const ingId = row.dataset.ingredientId;
       if (!ingId) continue;
-      const ing = getIngredient(ingId);
+      const ing = byId.get(ingId);
       if (!ing) continue; // unknown rows contribute nothing and never crash
-      byId[ingId] = ing;
       items.push({ ingredientId: ingId, quantity: Number(row.querySelector(".item-qty").value), unit: row.querySelector(".item-unit").value });
     }
     const total = recipeTotalKcal({ items }, byId);
@@ -428,9 +435,10 @@ export function renderRecipeForm(recipeId) {
   /** Serialize the current form state into the sessionStorage draft (FT-38). */
   function writeDraft() {
     const items = [];
+    const byId = catalogById(); // FT-62: one catalog read per loop instead of one per row
     for (const row of itemsTable.querySelectorAll(".item-row")) {
       const ingId = row.dataset.ingredientId;
-      if (!ingId || !getIngredient(ingId)) continue; // rows without a known ingredient can't be restored
+      if (!ingId || !byId.get(ingId)) continue; // rows without a known ingredient can't be restored
       items.push({ ingredientId: ingId, quantity: draftNumber(row.querySelector(".item-qty")), unit: row.querySelector(".item-unit").value });
     }
     sessionStorage.setItem(draftKey(recipeId), JSON.stringify({
