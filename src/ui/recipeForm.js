@@ -56,6 +56,12 @@ function createItemRow(ing, onRemove, preset = null) {
   qty.type = "number";
   qty.min = "0";
   qty.step = "any";
+  // FT-61: an empty or invalid quantity is visually distinct from a valid one.
+  const syncQtyHighlight = () => {
+    const raw = qty.value.trim();
+    qty.classList.toggle("qty-invalid", raw === "" || !isValidQuantity(Number(raw)));
+  };
+  qty.addEventListener("input", syncQtyHighlight);
 
   const unitSelect = createUnitSelect(ing);
   const removeBtn = el("button", "item-remove", "Удалить");
@@ -74,6 +80,7 @@ function createItemRow(ing, onRemove, preset = null) {
     if (preset.unit && !unitSelect.querySelector(`option[value="${preset.unit}"]`)) unitSelect.append(unitOption(preset.unit));
     if (preset.unit) unitSelect.value = preset.unit;
   }
+  syncQtyHighlight(); // initial state — edit-mode presets may carry a valid quantity
 
   removeBtn.addEventListener("click", () => {
     row.remove();

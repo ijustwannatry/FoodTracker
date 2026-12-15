@@ -40,7 +40,10 @@ export function openShareModal(title, payload) {
     const img = el("img", "share-qr");
     img.alt = "QR код";
     content.appendChild(img);
-    generateQrDataUrl(payload).then((url) => { img.src = url; });
+    // FT-61: a rejected QR generation must not become an unhandled rejection — fall back to the text payload.
+    generateQrDataUrl(payload)
+      .then((url) => { img.src = url; })
+      .catch(() => { img.replaceWith(el("p", "share-note", "Не удалось создать QR — скопируйте текст вручную.")); });
     if (status === "warn") {
       content.appendChild(el("p", "share-note warn", `Текст длиннее ${QR_WARN_LIMIT} символов — сканирование QR может быть ненадёжным.`));
     }
