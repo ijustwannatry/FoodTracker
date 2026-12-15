@@ -27,6 +27,24 @@ function nutrientsError(name, nutrients) {
   return null;
 }
 
+/**
+ * FT-64 atomic-apply guard: names to create must be unique case-insensitively
+ * among themselves and against the existing catalog (the repo uniqueness rule).
+ * The first conflict aborts the whole import before any write happens.
+ * @param {{ name: string }[]} entries entries that would be created
+ * @returns {string|null} abort message, or null when all names are unique
+ */
+function nameConflictError(entries) {
+  const existing = new Set(listIngredients().map((ing) => String(ing.name).trim().toLowerCase()));
+  const seen = new Set();
+  for (const entry of entries) {
+    const key = String(entry.name).trim().toLowerCase();
+    if (existing.has(key) || seen.has(key)) return `«${String(entry.name).trim()}»: дублирующее имя — импорт отменён, справочник не изменён`;
+    seen.add(key);
+  }
+  return null;
+}
+
 /** One muted line of joined list text, or null when the list is empty. */
 function joinedLine(label, texts) {
   if (!texts.length) return null;
@@ -100,6 +118,8 @@ export function renderImportScreen() {
     try {
       const badEntry = preview.toCreate.find((entry) => nutrientsError(entry.name, entry.nutrients));
       if (badEntry) throw new Error(nutrientsError(badEntry.name, badEntry.nutrients));
+      const conflict = nameConflictError(preview.toCreate);
+      if (conflict) throw new Error(conflict);
       for (const entry of preview.toCreate) addIngredient(entry);
       const idByName = new Map(listIngredients().map((ing) => [ing.name.trim(), ing.id]));
       const items = [];
@@ -120,6 +140,8 @@ export function renderImportScreen() {
     try {
       const badEntry = preview.toCreate.find((entry) => nutrientsError(entry.name, entry.nutrients));
       if (badEntry) throw new Error(nutrientsError(badEntry.name, badEntry.nutrients));
+      const conflict = nameConflictError(preview.toCreate);
+      if (conflict) throw new Error(conflict);
       for (const entry of preview.toCreate) addIngredient(entry);
       const idByName = new Map(listIngredients().map((ing) => [ing.name.trim(), ing.id]));
       let created = 0;
@@ -144,6 +166,8 @@ export function renderImportScreen() {
     try {
       const bad = [...preview.additions.map((e) => [e.name, e.nutrients]), ...preview.updates.map((u) => [u.name, u.patch.nutrients])].find(([n, x]) => nutrientsError(n, x));
       if (bad) throw new Error(nutrientsError(bad[0], bad[1]));
+      const conflict = nameConflictError(preview.additions);
+      if (conflict) throw new Error(conflict);
       for (const entry of preview.additions) addIngredient(entry);
       for (const update of preview.updates) updateIngredient(update.id, update.patch);
       navigate("#/ingredients");
