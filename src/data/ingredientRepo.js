@@ -40,7 +40,7 @@ function saveAll(list) {
 /** Throw unless unitMode is one of the two known modes. */
 function assertValidUnitMode(unitMode) {
   if (unitMode !== "perPiece" && unitMode !== "per100g") {
-    throw new Error(`ingredient: unknown unitMode "${unitMode}"`);
+    throw new Error(`Неизвестный способ измерения: «${unitMode}»`);
   }
 }
 
@@ -51,10 +51,10 @@ function assertValidUnitMode(unitMode) {
  */
 function normalizeKcal(unitMode, kcalPerPiece, kcalPer100g) {
   if (unitMode === "perPiece") {
-    if (kcalPerPiece != null && !isValidKcal(kcalPerPiece)) throw new Error("ingredient: kcalPerPiece must be a number >= 0");
+    if (kcalPerPiece != null && !isValidKcal(kcalPerPiece)) throw new Error("Калорийность за штуку: число >= 0 (ноль допустим).");
     return [kcalPerPiece ?? null, null];
   }
-  if (kcalPer100g != null && !isValidKcal(kcalPer100g)) throw new Error("ingredient: kcalPer100g must be a number >= 0 (water may be 0)");
+  if (kcalPer100g != null && !isValidKcal(kcalPer100g)) throw new Error("Калорийность на 100 г/мл: число >= 0 (ноль допустим).");
   return [null, kcalPer100g ?? null];
 }
 
@@ -68,16 +68,19 @@ function findNameCollision(list, name, skipId = null) {
   return list.find((item) => item.id !== skipId && item.name.trim().toLowerCase() === target) ?? null;
 }
 
+/** Russian labels for the known nutrient keys, used in error text. */
+const NUTRIENT_LABELS = { protein: "Белки", fat: "Жиры", carbs: "Углеводы" };
+
 /** Normalize nutrients to null or an object whose values are numbers >= 0 / null; unknown keys are preserved. */
 function normalizeNutrients(nutrients) {
   if (nutrients === undefined || nutrients === null) return null;
   if (typeof nutrients !== "object" || Array.isArray(nutrients)) {
-    throw new Error("ingredient: nutrients must be an object or null");
+    throw new Error("Белки/жиры/углеводы: числа >= 0 или пустые поля.");
   }
   const result = {};
   for (const [key, value] of Object.entries(nutrients)) {
     if (!isValidNutrient(value)) {
-      throw new Error(`ingredient: nutrient "${key}" must be a number >= 0 or null`);
+      throw new Error(`${NUTRIENT_LABELS[key] ?? key}: число >= 0 или пусто`);
     }
     result[key] = value === undefined ? null : value;
   }
@@ -109,10 +112,10 @@ export function getIngredient(id) {
  * @returns {Ingredient}
  */
 export function addIngredient(data) {
-  if (!data || typeof data !== "object") throw new Error("ingredient: data is required");
+  if (!data || typeof data !== "object") throw new Error("Не переданы данные ингредиента");
 
   const name = (typeof data.name === "string" ? data.name : "").trim();
-  if (name === "") throw new Error("ingredient: name must be a non-empty string");
+  if (name === "") throw new Error("Укажите название ингредиента.");
 
   const list = loadAll();
   if (findNameCollision(list, name)) throw new Error(DUP_NAME_MESSAGE);
@@ -143,7 +146,7 @@ export function updateIngredient(id, patch = {}) {
   const current = list[index];
 
   const name = "name" in patch ? (typeof patch.name === "string" ? patch.name.trim() : "") : current.name;
-  if (name === "") throw new Error("ingredient: name must be a non-empty string");
+  if (name === "") throw new Error("Укажите название ингредиента.");
   if (name !== current.name && findNameCollision(list, name, id)) throw new Error(DUP_NAME_MESSAGE);
 
   const unitMode = "unitMode" in patch ? patch.unitMode : current.unitMode;

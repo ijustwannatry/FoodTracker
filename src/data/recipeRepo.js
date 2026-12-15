@@ -53,15 +53,15 @@ function saveAll(list) {
 
 /** Validate one item tuple: ingredientId string, quantity >= 0, unit in g/ml/pc. */
 function normalizeItem(item) {
-  if (!item || typeof item !== "object") throw new Error("recipe: item must be an object");
+  if (!item || typeof item !== "object") throw new Error("Некорректная позиция рецепта");
 
   const ingredientId = typeof item.ingredientId === "string" ? item.ingredientId.trim() : "";
-  if (ingredientId === "") throw new Error('recipe: item.ingredientId must be a non-empty string');
+  if (ingredientId === "") throw new Error("Не указан ингредиент позиции");
 
-  if (!isValidQuantity(item.quantity)) throw new Error("recipe: item.quantity must be a number >= 0");
+  if (!isValidQuantity(item.quantity)) throw new Error("Некорректное количество: число >= 0");
 
   if (!ALLOWED_UNITS.includes(item.unit)) {
-    throw new Error(`recipe: item.unit must be one of g, ml, pc (got "${item.unit}")`);
+    throw new Error(`Недопустимая единица измерения: «${item.unit}». Допустимы: г, мл, шт`);
   }
 
   return { ingredientId, quantity: item.quantity, unit: item.unit };
@@ -69,28 +69,28 @@ function normalizeItem(item) {
 
 /** @returns {RecipeItem[]} normalized items array */
 function normalizeItems(items) {
-  if (!Array.isArray(items)) throw new Error("recipe: items must be an array");
+  if (!Array.isArray(items)) throw new Error("Некорректный список позиций рецепта");
   return items.map(normalizeItem);
 }
 
 /** Optional non-negative number (portions, cookedWeightG): null/undefined → null. */
 function normalizeOptionalNumber(value, label) {
   if (value === undefined || value === null) return null;
-  if (!isValidQuantity(value)) throw new Error(`recipe: ${label} must be a number >= 0 or null`);
+  if (!isValidQuantity(value)) throw new Error(`Поле «${label}»: число >= 0 или пусто`);
   return value;
 }
 
 /** @returns {string} trimmed name */
-function normalizeName(name, label = "name") {
+function normalizeName(name) {
   const result = typeof name === "string" ? name.trim() : "";
-  if (result === "") throw new Error(`recipe: ${label} must be a non-empty string`);
+  if (result === "") throw new Error("Название рецепта не может быть пустым.");
   return result;
 }
 
 /** Validate the optional photo id: a non-empty string, or null when absent. */
 function normalizePhotoId(value) {
   if (value === undefined || value === null) return null;
-  if (typeof value !== "string" || value.trim() === "") throw new Error("recipe: photoId must be a non-empty string");
+  if (typeof value !== "string" || value.trim() === "") throw new Error("Некорректный идентификатор фото");
   return value;
 }
 
@@ -118,12 +118,12 @@ export function getRecipe(id) {
  * @returns {Recipe}
  */
 export function addRecipe(data) {
-  if (!data || typeof data !== "object") throw new Error("recipe: data is required");
+  if (!data || typeof data !== "object") throw new Error("Не переданы данные рецепта");
 
   const name = normalizeName(data.name);
   const items = normalizeItems(data.items ?? []);
-  const portions = normalizeOptionalNumber(data.portions, "portions");
-  const cookedWeightG = normalizeOptionalNumber(data.cookedWeightG, "cookedWeightG");
+  const portions = normalizeOptionalNumber(data.portions, "Порции");
+  const cookedWeightG = normalizeOptionalNumber(data.cookedWeightG, "Готовое блюдо, г");
   const processText = typeof data.processText === "string" ? data.processText : "";
   const photoId = normalizePhotoId(data.photoId ?? null);
 
@@ -152,8 +152,8 @@ export function updateRecipe(id, patch = {}) {
 
   const name = "name" in patch ? normalizeName(patch.name) : current.name;
   const items = "items" in patch ? normalizeItems(patch.items ?? []) : current.items;
-  const portions = "portions" in patch ? normalizeOptionalNumber(patch.portions, "portions") : current.portions;
-  const cookedWeightG = "cookedWeightG" in patch ? normalizeOptionalNumber(patch.cookedWeightG, "cookedWeightG") : current.cookedWeightG;
+  const portions = "portions" in patch ? normalizeOptionalNumber(patch.portions, "Порции") : current.portions;
+  const cookedWeightG = "cookedWeightG" in patch ? normalizeOptionalNumber(patch.cookedWeightG, "Готовое блюдо, г") : current.cookedWeightG;
   const processText = "processText" in patch ? (typeof patch.processText === "string" ? patch.processText : "") : current.processText;
   const photoId = "photoId" in patch ? normalizePhotoId(patch.photoId) : (current.photoId ?? null);
 
