@@ -1,8 +1,11 @@
 // Share modal: QR image (dataURL) + read-only payload text + copy button.
 // Length rules per AGENTS.md §12 (warn >1500 chars, refuse >2500) plus a UTF-8 byte-capacity guard.
+// FT-66: role="dialog" + aria-modal, Escape closes, focus returns to the opener.
 
 import { el } from "./dom.js";
 import { generateQrDataUrl, qrFitsInCode, qrLengthStatus, QR_WARN_LIMIT, QR_MAX_LIMIT } from "../share/qr.js";
+
+let activeClose = null; // close handler of the open instance — dedup and listener cleanup
 
 /** "Копировать текст" button plus a status line for success/failure. @param {string} payload */
 function copyBlock(payload) {
@@ -21,10 +24,14 @@ function copyBlock(payload) {
 
 /** Open the share modal for a payload. @param {string} title heading; @param {string} payload share JSON text */
 export function openShareModal(title, payload) {
+  // Capture the opening control before the dedup close may move focus.
+  const opener = document.activeElement;
   // Dedup guard (FT-48): close any existing instance before opening — repeated clicks must not stack modals in the DOM.
-  document.querySelectorAll(".share-modal").forEach((node) => node.remove());
+  if (activeClose) activeClose();
 
   const modal = el("div", "share-modal");
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
   const content = el("div", "share-modal-content");
 
   content.appendChild(el("h2", "", title));
@@ -54,11 +61,22 @@ export function openShareModal(title, payload) {
   area.value = payload;
   content.appendChild(area);
 
+  const close = () => {
+    if (activeClose !== close) return; // already closed by dedup or the close button
+    activeClose = null;
+    document.removeEventListener("keydown", onKey);
+    modal.remove();
+    if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+  };
+  const onKey = (event) => { if (event.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  activeClose = close;
+
   const closeBtn = el("button", "", "Закрыть");
-  closeBtn.addEventListener("click", () => modal.remove());
+  closeBtn.addEventListener("click", close);
   content.appendChild(el("div", "share-modal-actions", ...copyBlock(payload), closeBtn));
 
   modal.appendChild(content);
-  modal.addEventListener("click", (event) => { if (event.target === modal) modal.remove(); });
+  modal.addEventListener("click", (event) => { if (event.target === modal) close(); });
   document.body.appendChild(modal);
 }

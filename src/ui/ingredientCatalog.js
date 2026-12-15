@@ -141,18 +141,19 @@ function rowKcalText(ing) {
   return ing.unitMode === "perPiece" ? `${value} ккал/шт` : `${value} ккал/100 г`;
 }
 
-/** One catalog row: name + kcal per unit; click opens the detail card. */
+/** One catalog row: the row itself is a button opening the detail card (FT-66,
+ * recipeList pattern — keyboard accessible); «Изменить» is a sibling, because
+ * nested buttons are invalid. */
 function ingredientRow(ing) {
   const editBtn = el("button", "", "Изменить");
-  editBtn.addEventListener("click", (event) => { event.stopPropagation(); updateScreen(ing.id); });
+  editBtn.addEventListener("click", () => updateScreen(ing.id));
   const row = el(
-    "div",
+    "button",
     "recipe-row",
     el("div", "recipe-row-info", el("span", "recipe-name", ing.name), el("span", "muted", rowKcalText(ing))),
-    el("div", "recipe-row-actions", editBtn),
   );
   row.addEventListener("click", () => navigate(`#/ingredient/${ing.id}`));
-  return row;
+  return el("div", "catalog-row", row, editBtn);
 }
 
 /** Re-render the catalog screen into #app after an in-screen action. @param {string|null} [editingId] */

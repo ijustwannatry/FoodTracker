@@ -34,6 +34,11 @@ a { color: #2f6fed; }
 .recipe-name { font-weight: 600; overflow-wrap: anywhere; }
 .empty-state { padding: 16px; background: #fff; border: 1px dashed #cdd5de; border-radius: 8px; text-align: center; margin-bottom: 16px; }
 
+/* FT-66: catalog rows are real buttons (recipeList pattern); «Изменить» sits
+   beside the row because nested buttons are invalid */
+.catalog-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.catalog-row .recipe-row { flex: 1; min-width: 0; margin-bottom: 0; }
+
 /* FT-56: uniform recipe list rows — fixed grid columns thumb | name (ellipsis) | metrics */
 .recipe-list-row { display: grid; width: 100%; grid-template-columns: 48px minmax(0, 1fr) 120px; }
 .recipe-thumb-cell { width: 48px; height: 48px; }
