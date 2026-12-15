@@ -5,6 +5,7 @@ import { el } from "./dom.js";
 import JSQR from "jsqr";
 
 const MAX_IMAGE_SIDE = 2048; // cap the decode size for large photos
+const MAX_CAMERA_SIDE = 640; // cap camera-frame decode size to reduce device load
 
 /** Draw `source` at `width` x `height` onto a scratch canvas, run jsQR on it. @returns {string|null} */
 function decodeSource(source, width, height) {
@@ -64,7 +65,8 @@ export function openCameraScanner(onText) {
       const tick = () => {
         if (!document.body.contains(overlay)) return; // closed while the video was starting up
         if (video.videoWidth > 0) {
-          const text = decodeSource(video, video.videoWidth, video.videoHeight);
+          const [width, height] = scaledSize(video.videoWidth, video.videoHeight, MAX_CAMERA_SIDE);
+          const text = decodeSource(video, width, height);
           if (text) { close(); onText(text); return; }
         }
         frameId = requestAnimationFrame(tick);
