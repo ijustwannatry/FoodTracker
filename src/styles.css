@@ -27,7 +27,8 @@ button { cursor: pointer; background: #2f6fed; border-color: #2f6fed; color: #ff
 a { color: #2f6fed; }
 
 /* FT-10: recipe list rows and actions */
-.screen-actions { display: flex; gap: 8px; margin: 12px 0 16px; }
+/* FT-59: action buttons wrap onto new rows instead of overflowing narrow screens */
+.screen-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
 .recipe-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #fff; color: inherit; border: 1px solid #cdd5de; border-radius: 8px; margin-bottom: 8px; }
 .recipe-row-info { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .recipe-name { font-weight: 600; overflow-wrap: anywhere; }
@@ -39,6 +40,10 @@ a { color: #2f6fed; }
 .recipe-list-row .recipe-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recipe-metrics { text-align: right; font-size: 13px; line-height: 1.25; }
 .recipe-list-row .recipe-metric { display: block; white-space: nowrap; }
+/* FT-59: on narrow screens metric labels may wrap inside the fixed column */
+@media (max-width: 420px) {
+  .recipe-list-row .recipe-metric { white-space: normal; }
+}
 
 /* FT-11: ingredient catalog form */
 .ing-form { max-width: 420px; background: #fff; border: 1px solid #cdd5de; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
