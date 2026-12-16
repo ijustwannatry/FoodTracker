@@ -1,25 +1,63 @@
-// First-run seeding of the ingredient catalog with a small starter set.
+// First-run seeding of the ingredient catalog from catalog-seed.json (FT-68).
 // Pure data layer: no DOM, only imports from domain/data (AGENTS.md §5).
 
 import { addIngredient, listIngredients } from "./ingredientRepo.js";
+import catalogSeed from "../../catalog-seed.json";
 
-/** Starter ingredients for a fresh install; values are typical per piece / 100 g(ml). */
-const SEED_INGREDIENTS = [
-  { name: "Вода", unitMode: "per100g", kcalPer100g: 0, nutrients: null },
-  { name: "Яйцо куриное", unitMode: "perPiece", kcalPerPiece: 78, nutrients: { protein: 6.3, fat: 4.8, carbs: 0.6 } },
-  { name: "Молоко", unitMode: "per100g", kcalPer100g: 52, nutrients: { protein: 2.9, fat: 3.3, carbs: 4.7 } },
-  { name: "Мука пшеничная", unitMode: "per100g", kcalPer100g: 342, nutrients: { protein: 10.3, fat: 1.1, carbs: 68.4 } },
-  { name: "Масло сливочное", unitMode: "per100g", kcalPer100g: 748, nutrients: { protein: 0.8, fat: 82.4, carbs: 0.6 } },
-  { name: "Рис белый", unitMode: "per100g", kcalPer100g: 344, nutrients: { protein: 6.5, fat: 0.7, carbs: 78.9 } },
-];
+const SEED_MODES = new Set(["perPiece", "per100g"]);
+
+function isNonNegativeNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
 
 /**
- * Seed the catalog on first run; a no-op when any ingredients already exist.
- * Idempotent by design, safe to call on every app start (checklist #9).
+ * Validate the seed file against the v1 catalog schema (§12): names unique
+ * case-insensitively, mode perPiece/per100g, kcal >= 0, n.p/f/c >= 0 or null.
+ * @param {unknown} data parsed catalog-seed.json content
+ * @throws {Error} Russian message when the file violates the schema
+ */
+function validateSeed(data) {
+  if (!data || data.v !== 1 || data.type !== "catalog" || !Array.isArray(data.ingredients)) {
+    throw new Error("Файл справочника повреждён: ожидается каталог формата v1.");
+  }
+  const seenNames = new Set();
+  for (const item of data.ingredients) {
+    const name = typeof item?.name === "string" ? item.name.trim() : "";
+    if (!name) throw new Error("Файл справочника повреждён: у записи нет названия.");
+    const key = name.toLowerCase();
+    if (seenNames.has(key)) throw new Error(`Файл справочника повреждён: дублирующее имя «${name}».`);
+    seenNames.add(key);
+    if (!SEED_MODES.has(item.mode)) throw new Error(`Файл справочника повреждён: неверный режим у «${name}».`);
+    if (!isNonNegativeNumber(item.kcal)) throw new Error(`Файл справочника повреждён: некорректные ккал у «${name}».`);
+    if (item.n != null) {
+      if (typeof item.n !== "object") throw new Error(`Файл справочника повреждён: некорректное КБЖУ у «${name}».`);
+      for (const value of [item.n.p, item.n.f, item.n.c]) {
+        if (value != null && !isNonNegativeNumber(value)) {
+          throw new Error(`Файл справочника повреждён: некорректное КБЖУ у «${name}».`);
+        }
+      }
+    }
+  }
+}
+
+/** Map a seed-file entry to the ingredient record shape used by ingredientRepo. */
+function toIngredientRecord(item) {
+  const nutrients = item.n == null ? null : { protein: item.n.p ?? null, fat: item.n.f ?? null, carbs: item.n.c ?? null };
+  return item.mode === "perPiece"
+    ? { name: item.name.trim(), unitMode: "perPiece", kcalPerPiece: item.kcal, nutrients }
+    : { name: item.name.trim(), unitMode: "per100g", kcalPer100g: item.kcal, nutrients };
+}
+
+/**
+ * Seed the catalog on first run from catalog-seed.json; a no-op when any
+ * ingredients already exist. Idempotent by design, safe to call on every app
+ * start (checklist #9).
+ * @throws {Error} Russian message when the seed file violates the schema
  * @returns {number} how many ingredients were created (0 when the catalog was not empty)
  */
 export function seedIfEmpty() {
   if (listIngredients().length > 0) return 0;
-  for (const data of SEED_INGREDIENTS) addIngredient(data);
-  return SEED_INGREDIENTS.length;
+  validateSeed(catalogSeed);
+  for (const item of catalogSeed.ingredients) addIngredient(toIngredientRecord(item));
+  return catalogSeed.ingredients.length;
 }
