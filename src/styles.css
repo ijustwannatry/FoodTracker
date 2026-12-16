@@ -1,6 +1,21 @@
 /* FoodTracker base styles. */
 * { box-sizing: border-box; }
 
+/* FT-70: design tokens — single palette source for the whole app */
+:root {
+  --color-primary: #2f6fed;
+  --color-primary-hover: #2456b8;
+  --color-danger: #b3261e;
+  --color-warn: #a05a00;
+  --color-muted: #6b7480;
+  --surface: #fff;
+  --surface-alt: #fbfcfd;
+  --surface-pressed: #e9edf3;
+  --border: #cdd5de;
+  --border-soft: #e4e9ef;
+  --radius: 8px;
+}
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -12,27 +27,27 @@ body {
 #app { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
 h1 { font-size: 1.5rem; margin: 0 0 8px; }
 p { margin: 0 0 16px; }
-.muted { color: #6b7480; }
+.muted { color: var(--color-muted); }
 
 button, input, textarea, select {
   font: inherit;
   color: inherit;
   padding: 8px 12px;
-  border: 1px solid #cdd5de;
-  border-radius: 8px;
-  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
-button { cursor: pointer; background: #2f6fed; border-color: #2f6fed; color: #fff; }
-a { color: #2f6fed; }
+button { cursor: pointer; background: var(--color-primary); border-color: var(--color-primary); color: var(--surface); }
+a { color: var(--color-primary); }
 
 /* FT-10: recipe list rows and actions */
 /* FT-59: action buttons wrap onto new rows instead of overflowing narrow screens */
 .screen-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
-.recipe-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #fff; color: inherit; border: 1px solid #cdd5de; border-radius: 8px; margin-bottom: 8px; }
+.recipe-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: var(--surface); color: inherit; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; }
 .recipe-row-info { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .recipe-name { font-weight: 600; overflow-wrap: anywhere; }
-.empty-state { padding: 16px; background: #fff; border: 1px dashed #cdd5de; border-radius: 8px; text-align: center; margin-bottom: 16px; }
+.empty-state { padding: 16px; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius); text-align: center; margin-bottom: 16px; }
 
 /* FT-66: catalog rows are real buttons (recipeList pattern); «Изменить» sits
    beside the row because nested buttons are invalid */
@@ -51,39 +66,39 @@ a { color: #2f6fed; }
 }
 
 /* FT-11: ingredient catalog form */
-.ing-form { max-width: 420px; background: #fff; border: 1px solid #cdd5de; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.ing-form { max-width: 420px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
 .form-field { display: block; margin-bottom: 10px; }
 .form-row { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
 .form-row input[type="radio"] { width: auto; padding: 0; border: none; background: transparent; }
 /* FT-54: ingredient form fields mirror the recipe form — label left, input right */
 .ing-form .form-field { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; column-gap: 12px; }
 .ing-form .form-field .form-row { margin-bottom: 0; }
-.form-error { color: #b3261e; font-size: 0.9rem; min-height: 1.5em; margin: 8px 0; }
+.form-error { color: var(--color-danger); font-size: 0.9rem; min-height: 1.5em; margin: 8px 0; }
 
 /* FT-12: ingredient detail card */
-.ing-table { border-collapse: collapse; background: #fff; border: 1px solid #cdd5de; border-radius: 8px; overflow: hidden; max-width: 360px; margin-bottom: 16px; }
-.ing-table td { padding: 8px 12px; border-top: 1px solid #e4e9ef; }
+.ing-table { border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; max-width: 360px; margin-bottom: 16px; }
+.ing-table td { padding: 8px 12px; border-top: 1px solid var(--border-soft); }
 .ing-table tr:first-child td { border-top: none; }
 
 /* FT-14: recipe form, item rows and ingredient picker */
-.recipe-form { max-width: 560px; background: #fff; border: 1px solid #cdd5de; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.recipe-form { max-width: 560px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
 /* FT-30: field rows — label left, control right, all fields aligned */
 .recipe-form .form-field { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; column-gap: 12px; }
 .items-table { min-height: 42px; margin-bottom: 12px; }
-.item-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e4e9ef; border-radius: 8px; margin-bottom: 6px; background: #fbfcfd; }
+.item-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border-soft); border-radius: var(--radius); margin-bottom: 6px; background: var(--surface-alt); }
 .item-name { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .item-qty { width: 84px; padding: 6px 8px; }
 /* FT-61: empty or invalid quantity in a recipe-form row is clearly highlighted */
-.item-qty.qty-invalid { border-color: #b3261e; outline: 1px solid #b3261e; background: #fdf1f0; }
-.item-remove { background: #fff; color: #b3261e; border-color: #cdd5de; padding: 6px 10px; }
+.item-qty.qty-invalid { border-color: var(--color-danger); outline: 1px solid var(--color-danger); background: #fdf1f0; }
+.item-remove { background: var(--surface); color: var(--color-danger); border-color: var(--border); padding: 6px 10px; }
 .picker-search { width: 100%; margin-bottom: 6px; }
-.picker-list { max-height: 220px; overflow-y: auto; border: 1px solid #e4e9ef; border-radius: 8px; padding: 4px 6px; background: #fbfcfd; }
+.picker-list { max-height: 220px; overflow-y: auto; border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 4px 6px; background: var(--surface-alt); }
 .picker-add { margin-top: 8px; }
 
 /* FT-27: picker toggle button and added-row highlight */
 /* FT-54: one icon button class — identical size for the picker toggle and eye */
-.icon-btn { flex-shrink: 0; width: 36px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #fff; border-color: #cdd5de; }
-.picker-toggle { color: #2f6fed; }
+.icon-btn { flex-shrink: 0; width: 36px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border-color: var(--border); }
+.picker-toggle { color: var(--color-primary); }
 .picker-added { background: #e8f1fd; border-color: #9cc0f5; }
 /* FT-39: "+"/"−" toggle and eye icon grouped at the right edge of a picker row */
 .picker-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -97,29 +112,42 @@ a { color: #2f6fed; }
 
 /* FT-20/FT-22: share modal */
 .share-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(28, 35, 48, 0.5); }
-.share-modal-content { width: calc(100% - 32px); max-width: 440px; max-height: 90vh; overflow-y: auto; background: #fff; border-radius: 8px; padding: 20px; }
+.share-modal-content { width: calc(100% - 32px); max-width: 440px; max-height: 90vh; overflow-y: auto; background: var(--surface); border-radius: var(--radius); padding: 20px; }
 .share-qr { display: block; width: 260px; max-width: 100%; margin: 0 auto 12px; }
 .share-text { width: 100%; min-height: 96px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 8px; overflow: auto; }
-.share-note.warn { color: #a05a00; }
+.share-note.warn { color: var(--color-warn); }
 .share-copy-status { min-height: 1.4em; margin: 6px 0 0; text-align: right; }
 .share-modal-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 
 /* FT-21/FT-22: QR scanner overlay */
-.qr-overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #1c2330; color: #fff; }
-.qr-overlay video { max-width: 96vw; max-height: 52vh; border-radius: 8px; background: #000; }
+.qr-overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #1c2330; color: var(--surface); }
+.qr-overlay video { max-width: 96vw; max-height: 52vh; border-radius: var(--radius); background: #000; }
 .qr-overlay .muted { color: rgba(255, 255, 255, 0.7); }
 
 /* FT-28: warning confirm modal, red/blue buttons and picker eye button */
 .confirm-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(28, 35, 48, 0.5); }
-.confirm-modal-content { width: calc(100% - 32px); max-width: 420px; background: #fff; border-radius: 8px; padding: 20px; }
+.confirm-modal-content { width: calc(100% - 32px); max-width: 420px; background: var(--surface); border-radius: var(--radius); padding: 20px; }
 .confirm-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
-.btn-danger { background: #b3261e; border-color: #b3261e; }
+.btn-danger { background: var(--color-danger); border-color: var(--color-danger); }
 .eye-btn { font-size: 0.95rem; line-height: 1; color: #38424e; }
 
 /* FT-32: recipe photo in form, view and list */
 .recipe-photo-content { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.recipe-photo-preview { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid #cdd5de; }
+.recipe-photo-preview { width: 96px; height: 96px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); }
 .recipe-photo { margin-bottom: 12px; }
-.recipe-photo-full { display: block; max-width: 320px; width: 100%; height: auto; border-radius: 8px; margin-bottom: 8px; }
+.recipe-photo-full { display: block; max-width: 320px; width: 100%; height: auto; border-radius: var(--radius); margin-bottom: 8px; }
 .recipe-photo-actions { display: flex; gap: 8px; }
 .recipe-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; align-self: center; flex-shrink: 0; }
+
+/* FT-70: interactive states — visible focus, hover/active feedback, touch targets */
+button:focus-visible, .recipe-row:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+button:hover { filter: brightness(0.9); }
+a:hover { color: var(--color-primary-hover); }
+.recipe-row:active, .picker-row:active { background: var(--surface-pressed); }
+@media (pointer: coarse) {
+  .icon-btn, .eye-btn { width: 44px; height: 44px; }
+}
+
