@@ -49,7 +49,7 @@ function viewMode(ing) {
   const editBtn = el("button", "", "Редактировать");
   editBtn.addEventListener("click", () => updateScreen(ing.id, true));
   // Single-ingredient catalog payload (AGENTS.md §12); the share modal provides QR + copy button.
-  const exportBtn = el("button", "", "Экспорт JSON");
+  const exportBtn = el("button", "btn-secondary", "Экспорт JSON");
   exportBtn.addEventListener("click", () => openShareModal(`Ингредиент: ${ing.name}`, serializeCatalogShare([ing])));
   // FT-53: guarded deletion — the confirm modal shows how many recipes lose their items (AGENTS.md §2).
   const deleteBtn = el("button", "btn-danger", "Удалить");
@@ -59,7 +59,7 @@ function viewMode(ing) {
       { label: "Отмена" },
     ]);
   });
-  const backBtn = el("button", "", "Назад к справочнику");
+  const backBtn = el("button", "btn-secondary", "Назад к справочнику");
   backBtn.addEventListener("click", () => navigate("#/ingredients"));
   return [
     el("h1", "", ing.name),
@@ -73,7 +73,7 @@ function viewMode(ing) {
 function editMode(ing) {
   const data = { name: ing.name, unitMode: ing.unitMode, kcalPerPiece: ing.kcalPerPiece, kcalPer100g: ing.kcalPer100g, nutrients: ing.nutrients };
   const form = createIngredientForm(data, (patch) => { try { updateIngredient(ing.id, patch); updateScreen(ing.id); } catch (error) { return error.message; } });
-  const cancelBtn = el("button", "", "Отмена");
+  const cancelBtn = el("button", "btn-secondary", "Отмена");
   cancelBtn.addEventListener("click", () => updateScreen(ing.id));
   return [el("h1", "", `Редактирование: ${ing.name}`), form, el("div", "screen-actions", cancelBtn)];
 }
@@ -82,7 +82,7 @@ function editMode(ing) {
 export function renderIngredientDetail(id, editing = false) {
   const ing = getIngredient(id);
   if (!ing) {
-    const backBtn = el("button", "", "Назад к справочнику");
+    const backBtn = el("button", "btn-secondary", "Назад к справочнику");
     backBtn.addEventListener("click", () => navigate("#/ingredients"));
     return [el("h1", "", "Ингредиент не найден"), el("p", "muted", "Проверьте адрес в строке."), el("div", "screen-actions", backBtn)];
   }

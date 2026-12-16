@@ -63,7 +63,7 @@ function metricLines(total, nutTotal, portions, cookedWeightG) {
 export function renderRecipeView(id) {
   const recipe = getRecipe(id);
   if (!recipe) {
-    const backBtn = el("button", "", "К списку рецептов");
+    const backBtn = el("button", "btn-secondary", "К списку рецептов");
     backBtn.addEventListener("click", () => navigate("#/recipes"));
     return [el("h1", "", "Рецепт не найден"), el("p", "muted", "Возможно, рецепт был удалён."), backBtn];
   }
@@ -141,15 +141,15 @@ export function renderRecipeView(id) {
       const img = el("img", "recipe-photo-full");
       img.src = photoData.full;
       img.alt = `Фото блюда «${recipe.name}»`;
-      const replaceBtn = el("button", "", "Заменить фото");
+      const replaceBtn = el("button", "btn-secondary", "Заменить фото");
       replaceBtn.addEventListener("click", () => fileInput.click());
-      const deleteBtn = el("button", "", "Удалить фото");
+      const deleteBtn = el("button", "btn-secondary", "Удалить фото");
       deleteBtn.addEventListener("click", removePhoto);
       photoBlock.append(img, el("div", "recipe-photo-actions", replaceBtn, deleteBtn), errorLine, fileInput);
     } else if (photoId && !photoLoaded) {
       photoBlock.append(el("p", "muted", "Фото загружается…"), errorLine, fileInput);
     } else {
-      const addBtn = el("button", "", "Добавить фото");
+      const addBtn = el("button", "btn-secondary", "Добавить фото");
       addBtn.addEventListener("click", () => fileInput.click());
       photoBlock.append(addBtn, errorLine, fileInput);
     }
@@ -197,7 +197,7 @@ export function renderRecipeView(id) {
 
   const editBtn = el("button", "", "Изменить");
   editBtn.addEventListener("click", () => navigate(`#/recipe/${id}/edit`));
-  const shareBtn = el("button", "", "Поделиться");
+  const shareBtn = el("button", "btn-secondary", "Поделиться");
   shareBtn.addEventListener("click", () => openShareModal(`Поделиться рецептом «${recipe.name}»`, serializeRecipeShare(recipe, byId)));
   // FT-55: guarded deletion — the same red/blue confirm modal as the ingredient card (AGENTS.md §2);
   // no delete control is added to recipe list rows, since a row itself is a button.
@@ -213,7 +213,7 @@ export function renderRecipeView(id) {
       { label: "Отмена" },
     ]);
   });
-  const backBtn = el("button", "", "К списку рецептов");
+  const backBtn = el("button", "btn-secondary", "К списку рецептов");
   backBtn.addEventListener("click", () => navigate("#/recipes"));
   nodes.push(el("div", "screen-actions", editBtn, shareBtn, deleteBtn, backBtn));
 

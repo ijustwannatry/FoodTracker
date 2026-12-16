@@ -129,6 +129,9 @@ a { color: var(--color-primary); }
 .confirm-modal-content { width: calc(100% - 32px); max-width: 420px; background: var(--surface); border-radius: var(--radius); padding: 20px; }
 .confirm-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .btn-danger { background: var(--color-danger); border-color: var(--color-danger); }
+/* FT-71: secondary action — white background, border, dark text; the screen's
+   single primary action keeps the default filled style */
+.btn-secondary { background: var(--surface); border-color: var(--border); color: #1c2330; }
 .eye-btn { font-size: 0.95rem; line-height: 1; color: #38424e; }
 
 /* FT-32: recipe photo in form, view and list */

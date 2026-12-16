@@ -165,11 +165,11 @@ function updateScreen(editingId = null) {
 function editView(ing) {
   const data = { name: ing.name, unitMode: ing.unitMode, kcalPerPiece: ing.kcalPerPiece, kcalPer100g: ing.kcalPer100g, nutrients: ing.nutrients };
   const form = createIngredientForm(data, (patch) => { try { updateIngredient(ing.id, patch); updateScreen(); } catch (error) { return error.message; } });
-  const backBtn = el("button", "", "Назад");
+  const backBtn = el("button", "btn-secondary", "Назад");
   backBtn.addEventListener("click", () => navigate(catalogEntryHash()));
-  const cancelBtn = el("button", "", "Отмена");
+  const cancelBtn = el("button", "btn-secondary", "Отмена");
   cancelBtn.addEventListener("click", () => updateScreen());
-  return [el("h1", "", `Редактирование: ${ing.name}`), form, el("div", "screen-actions", backBtn, cancelBtn)];
+  return [el("h1", "", `Редактирование: ${ing.name}`), form, el("div", "screen-actions", cancelBtn, backBtn)];
 }
 
 /** List mode: add form + catalog rows. @returns {Node[]} */
@@ -180,11 +180,11 @@ function listView() {
   const body = ingredients.length === 0
     ? [el("p", "muted", "Справочник пуст — добавьте первый ингредиент.")]
     : ingredients.map(ingredientRow);
-  const backBtn = el("button", "", "Назад");
+  const backBtn = el("button", "btn-secondary", "Назад");
   backBtn.addEventListener("click", () => navigate(catalogEntryHash()));
-  const exportBtn = el("button", "", "Экспорт справочника");
+  const exportBtn = el("button", "btn-secondary", "Экспорт справочника");
   exportBtn.addEventListener("click", () => openShareModal("Экспорт справочника", serializeCatalogShare(ingredients)));
-  return [el("h1", "", "Справочник ингредиентов"), el("div", "screen-actions", backBtn, exportBtn), addForm, ...body];
+  return [el("h1", "", "Справочник ингредиентов"), el("div", "screen-actions", exportBtn, backBtn), addForm, ...body];
 }
 
 /** Render the ingredient catalog screen. @param {string|null} [editingId] inline edit mode when set; @returns {Node[]} nodes for #app */

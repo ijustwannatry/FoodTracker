@@ -108,7 +108,7 @@ export function renderImportScreen() {
 
   /** A button wired to an action; shared by both preview branches. */
   function applyButton(label, action) {
-    const btn = el("button", "", label);
+    const btn = el("button", "btn-secondary", label);
     btn.addEventListener("click", () => action());
     return btn;
   }
@@ -198,12 +198,12 @@ export function renderImportScreen() {
     doParse();
   }
 
-  const backBtn = el("button", "", "Назад");
+  const backBtn = el("button", "btn-secondary", "Назад");
   backBtn.addEventListener("click", () => navigate("#/recipes"));
 
   const copyStatus = el("p", "muted");
   copyStatus.style.display = "none";
-  const copyBtn = el("button", "", "Копировать промпт");
+  const copyBtn = el("button", "btn-secondary", "Копировать промпт");
   copyBtn.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(PROMPT_TEXT);
@@ -214,7 +214,7 @@ export function renderImportScreen() {
     copyStatus.style.display = "";
   });
 
-  const scanBtn = el("button", "", "Сканировать QR");
+  const scanBtn = el("button", "btn-secondary", "Сканировать QR");
   scanBtn.addEventListener("click", () => openCameraScanner(feedText));
 
   const fileInput = el("input", "");
@@ -230,7 +230,7 @@ export function renderImportScreen() {
     });
   });
 
-  const photoBtn = el("button", "", "Загрузить фото QR");
+  const photoBtn = el("button", "btn-secondary", "Загрузить фото QR");
   photoBtn.addEventListener("click", () => fileInput.click());
 
   const parseBtn = el("button", "", "Разобрать");

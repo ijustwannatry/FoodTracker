@@ -210,9 +210,9 @@ export function renderRecipeForm(recipeId) {
     const img = el("img", "recipe-photo-preview");
     img.src = data.full;
     img.alt = "Фото блюда";
-    const replaceBtn = el("button", "", "Заменить фото");
+    const replaceBtn = el("button", "btn-secondary", "Заменить фото");
     replaceBtn.addEventListener("click", () => fileInput.click());
-    const deleteBtn = el("button", "", "Удалить фото");
+    const deleteBtn = el("button", "btn-secondary", "Удалить фото");
     deleteBtn.addEventListener("click", onDelete);
     return [img, replaceBtn, deleteBtn];
   }
@@ -231,7 +231,7 @@ export function renderRecipeForm(recipeId) {
       photoContent.append(el("p", "muted", "Фото загружается…"));
       return;
     }
-    const addBtn = el("button", "", "Добавить фото");
+    const addBtn = el("button", "btn-secondary", "Добавить фото");
     addBtn.addEventListener("click", () => fileInput.click());
     photoContent.append(addBtn);
   }
@@ -432,7 +432,7 @@ export function renderRecipeForm(recipeId) {
 
   const saveBtn = el("button", "", "Сохранить");
   saveBtn.addEventListener("click", save);
-  const cancelBtn = el("button", "", "Отмена");
+  const cancelBtn = el("button", "btn-secondary", "Отмена");
   cancelBtn.addEventListener("click", () => navigate("#/recipes"));
 
   /** Serialize the current form state into the sessionStorage draft (FT-38). */
