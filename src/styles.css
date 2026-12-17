@@ -15,14 +15,25 @@
   --border: #cdd5de;
   --border-soft: #e4e9ef;
   --radius: 8px;
+  /* FT-82: text/background/tint/overlay tokens so the dark scheme flips cleanly */
+  --color-text: #1c2330;
+  --color-text-strong: #38424e;
+  --bg: #f4f6f8;
+  --danger-tint: #fdf1f0;
+  --primary-tint: #e8f1fd;
+  --primary-tint-border: #9cc0f5;
+  --overlay: rgba(28, 35, 48, 0.5);
+  /* scanner overlay stays dark in both schemes */
+  --overlay-solid: #1c2330;
+  --overlay-solid-text: #fff;
 }
 
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.5;
-  color: #1c2330;
-  background: #f4f6f8;
+  color: var(--color-text);
+  background: var(--bg);
 }
 
 /* FT-73: safe-area — content stays clear of notches and system panels */
@@ -100,7 +111,7 @@ a { color: var(--color-primary); }
 .item-name { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .item-qty { width: 84px; padding: 6px 8px; }
 /* FT-61: empty or invalid quantity in a recipe-form row is clearly highlighted */
-.item-qty.qty-invalid { border-color: var(--color-danger); outline: 1px solid var(--color-danger); background: #fdf1f0; }
+.item-qty.qty-invalid { border-color: var(--color-danger); outline: 1px solid var(--color-danger); background: var(--danger-tint); }
 .item-remove { background: var(--surface); color: var(--color-danger); border-color: var(--border); padding: 6px 10px; }
 .picker-search { width: 100%; margin-bottom: 6px; }
 .picker-list { max-height: 220px; overflow-y: auto; border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 4px 6px; background: var(--surface-alt); }
@@ -110,7 +121,7 @@ a { color: var(--color-primary); }
 /* FT-54: one icon button class — identical size for the picker toggle and eye */
 .icon-btn { flex-shrink: 0; width: 36px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border-color: var(--border); }
 .picker-toggle { color: var(--color-primary); }
-.picker-added { background: #e8f1fd; border-color: #9cc0f5; }
+.picker-added { background: var(--primary-tint); border-color: var(--primary-tint-border); }
 /* FT-39: "+"/"−" toggle and eye icon grouped at the right edge of a picker row */
 .picker-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
@@ -121,10 +132,10 @@ a { color: var(--color-primary); }
 
 /* FT-16: recipe view totals */
 .recipe-total { font-weight: 700; font-size: 1.1rem; }
-.item-kcal { width: 92px; text-align: right; color: #38424e; }
+.item-kcal { width: 92px; text-align: right; color: var(--color-text-strong); }
 
 /* FT-20/FT-22: share modal */
-.share-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(28, 35, 48, 0.5); }
+.share-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: var(--overlay); }
 .share-modal-content { width: calc(100% - 32px); max-width: 440px; max-height: 90vh; overflow-y: auto; background: var(--surface); border-radius: var(--radius); padding: calc(20px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px)); }
 .share-qr { display: block; width: 260px; max-width: 100%; max-height: min(260px, 40vh); object-fit: contain; margin: 0 auto 12px; }
 .share-text { width: 100%; min-height: 96px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 8px; overflow: auto; }
@@ -134,19 +145,19 @@ a { color: var(--color-primary); }
 .share-modal-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; position: sticky; bottom: 0; background: var(--surface); padding-top: 8px; }
 
 /* FT-21/FT-22: QR scanner overlay */
-.qr-overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #1c2330; color: var(--surface); }
+.qr-overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--overlay-solid); color: var(--overlay-solid-text); }
 .qr-overlay video { max-width: 96vw; max-height: 52vh; border-radius: var(--radius); background: #000; }
 .qr-overlay .muted { color: rgba(255, 255, 255, 0.7); }
 
 /* FT-28: warning confirm modal, red/blue buttons and picker eye button */
-.confirm-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(28, 35, 48, 0.5); }
+.confirm-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: var(--overlay); }
 .confirm-modal-content { width: calc(100% - 32px); max-width: 420px; background: var(--surface); border-radius: var(--radius); padding: calc(20px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px)); }
 .confirm-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .btn-danger { background: var(--color-danger); border-color: var(--color-danger); }
 /* FT-71: secondary action — white background, border, dark text; the screen's
    single primary action keeps the default filled style */
-.btn-secondary { background: var(--surface); border-color: var(--border); color: #1c2330; }
-.eye-btn { font-size: 0.95rem; line-height: 1; color: #38424e; }
+.btn-secondary { background: var(--surface); border-color: var(--border); color: var(--color-text); }
+.eye-btn { font-size: 0.95rem; line-height: 1; color: var(--color-text-strong); }
 
 /* FT-32: recipe photo in form, view and list */
 .recipe-photo-content { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -179,5 +190,29 @@ a:hover { color: var(--color-primary-hover); }
 .recipe-row:active, .picker-row:active { background: var(--surface-pressed); }
 @media (pointer: coarse) {
   .icon-btn, .eye-btn { width: 44px; height: 44px; }
+}
+
+/* FT-82: dark scheme — follows the OS via prefers-color-scheme; all colors go
+   through tokens, text contrast on surfaces stays >= 4.5:1 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-primary: #7ba2ff;
+    --color-primary-hover: #a5c1ff;
+    --color-danger: #f28b82;
+    --color-warn: #e0a458;
+    --color-muted: #9aa4b2;
+    --surface: #17191e;
+    --surface-alt: #1e2126;
+    --surface-pressed: #2a2f38;
+    --border: #3a4150;
+    --border-soft: #2b3039;
+    --color-text: #e6e9ee;
+    --color-text-strong: #c7cdd6;
+    --bg: #0f1115;
+    --danger-tint: #3a1f1d;
+    --primary-tint: #1c2740;
+    --primary-tint-border: #3d5a8f;
+    --overlay: rgba(0, 0, 0, 0.6);
+  }
 }
 
