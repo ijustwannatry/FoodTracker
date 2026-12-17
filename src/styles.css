@@ -46,9 +46,14 @@ a { color: var(--color-primary); }
 /* FT-10: recipe list rows and actions */
 /* FT-59: action buttons wrap onto new rows instead of overflowing narrow screens */
 .screen-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+/* FT-77: main-screen actions wrap evenly (two per row) on narrow screens */
+@media (max-width: 480px) {
+  .screen-actions-main > button { flex: 1 1 calc(50% - 4px); }
+}
 .recipe-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: var(--surface); color: inherit; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; }
 .recipe-row-info { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.recipe-name { font-weight: 600; overflow-wrap: anywhere; }
+/* FT-77: row names align left (button default centers text) */
+.recipe-name { font-weight: 600; overflow-wrap: anywhere; text-align: left; }
 .empty-state { padding: 16px; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius); text-align: center; margin-bottom: 16px; }
 
 /* FT-66: catalog rows are real buttons (recipeList pattern); «Изменить» sits

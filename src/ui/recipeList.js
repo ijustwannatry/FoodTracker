@@ -75,20 +75,20 @@ export function renderRecipeScreen() {
 
   const newBtn = el("button", "", "Новый рецепт");
   newBtn.addEventListener("click", () => navigate("#/recipe/new"));
-  const importBtn = el("button", "", "Импорт из JSON");
+  const importBtn = el("button", "btn-secondary", "Импорт из JSON");
   importBtn.addEventListener("click", () => navigate("#/import"));
-  const catalogBtn = el("button", "", "Справочник ингредиентов");
+  const catalogBtn = el("button", "btn-secondary", "Справочник ингредиентов");
   catalogBtn.addEventListener("click", () => navigate("#/ingredients"));
 
   // FT-47: bulk export of all recipes into one share payload (type "recipes").
   const actions = [newBtn, importBtn, catalogBtn];
   if (recipes.length) {
-    const exportAllBtn = el("button", "", "Экспорт всех рецептов");
+    const exportAllBtn = el("button", "btn-secondary", "Экспорт всех рецептов");
     exportAllBtn.addEventListener("click", () => openShareModal("Все рецепты", serializeAllRecipesShare(recipes, byId)));
     actions.push(exportAllBtn);
   }
 
   // Rows are spread flat so the screen returns a Node[] of elements, never a nested array.
   const body = recipes.length === 0 ? [emptyState()] : recipes.map((recipe) => recipeRow(recipe, byId));
-  return [el("h1", "", "Рецепты"), el("div", "screen-actions", ...actions), ...body];
+  return [el("h1", "", "Рецепты"), el("div", "screen-actions screen-actions-main", ...actions), ...body];
 }
