@@ -177,16 +177,31 @@ function editView(ing) {
 function listView() {
   const ingredients = listIngredients();
   const addForm = createIngredientForm({}, (data) => { try { addIngredient(data); updateScreen(); } catch (error) { return error.message; } }, "Добавить");
-  // Rows are spread flat so the screen returns a Node[] of elements, never a nested array.
-  // FT-75: the empty catalog uses the same .empty-state block as the recipe list.
-  const body = ingredients.length === 0
-    ? [el("div", "empty-state", el("p", "muted", "Справочник пуст — добавьте первый ингредиент."))]
-    : ingredients.map(ingredientRow);
   const backBtn = el("button", "btn-secondary", "Назад");
   backBtn.addEventListener("click", () => navigate(catalogEntryHash()));
   const exportBtn = el("button", "btn-secondary", "Экспорт справочника");
   exportBtn.addEventListener("click", () => openShareModal("Экспорт справочника", serializeCatalogShare(ingredients)));
-  return [el("h1", "", "Справочник ингредиентов"), el("div", "screen-actions", exportBtn, backBtn), addForm, ...body];
+  const head = [el("h1", "", "Справочник ингредиентов"), el("div", "screen-actions", exportBtn, backBtn)];
+  // FT-75: the empty catalog uses the same .empty-state block as the recipe list.
+  if (ingredients.length === 0) return [...head, addForm, el("div", "empty-state", el("p", "muted", "Справочник пуст — добавьте первый ингредиент."))];
+
+  // FT-78: display-only name filter — storage is never modified by the filter.
+  const searchInput = el("input", "list-filter");
+  searchInput.type = "search";
+  searchInput.placeholder = "Поиск ингредиента…";
+  const rowsNode = el("div", "list-body");
+  const renderRows = () => {
+    const query = searchInput.value.trim().toLowerCase();
+    const visible = query === "" ? ingredients : ingredients.filter((ing) => ing.name.toLowerCase().includes(query));
+    if (visible.length === 0) {
+      render(rowsNode, el("div", "empty-state", el("p", "muted", "Ничего не найдено")));
+      return;
+    }
+    render(rowsNode, ...visible.map(ingredientRow));
+  };
+  searchInput.addEventListener("input", renderRows);
+  renderRows();
+  return [...head, searchInput, addForm, rowsNode];
 }
 
 /** Render the ingredient catalog screen. @param {string|null} [editingId] inline edit mode when set; @returns {Node[]} nodes for #app */

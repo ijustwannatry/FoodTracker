@@ -55,6 +55,8 @@ a { color: var(--color-primary); }
 /* FT-77: row names align left (button default centers text) */
 .recipe-name { font-weight: 600; overflow-wrap: anywhere; text-align: left; }
 .empty-state { padding: 16px; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius); text-align: center; margin-bottom: 16px; }
+/* FT-78: display-only name filter on the recipe list and ingredient catalog */
+.list-filter { width: 100%; margin-bottom: 12px; }
 
 /* FT-66: catalog rows are real buttons (recipeList pattern); «Изменить» sits
    beside the row because nested buttons are invalid */

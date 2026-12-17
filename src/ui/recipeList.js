@@ -2,7 +2,7 @@
 // Shows each recipe's name and total kcal (always computed at render time),
 // plus quick links to "New recipe", "Import from JSON" and the ingredient catalog.
 
-import { el } from "./dom.js";
+import { el, render } from "./dom.js";
 import { listRecipes } from "../data/recipeRepo.js";
 import { listIngredients } from "../data/ingredientRepo.js";
 import { getPhoto } from "../data/photoStore.js";
@@ -68,6 +68,16 @@ function emptyState() {
   return el("div", "empty-state", el("p", "muted", "Пока нет рецептов."), newBtn);
 }
 
+/** FT-78: display-only name filter — re-renders only the rows container; empty filter result shows .empty-state. */
+function renderRows(rowsNode, recipes, byId, query) {
+  const visible = query === "" ? recipes : recipes.filter((recipe) => recipe.name.toLowerCase().includes(query));
+  if (visible.length === 0) {
+    render(rowsNode, el("div", "empty-state", el("p", "muted", "Ничего не найдено")));
+    return;
+  }
+  render(rowsNode, ...visible.map((recipe) => recipeRow(recipe, byId)));
+}
+
 /** Render the compact recipe list screen. @returns {Node[]} nodes for #app */
 export function renderRecipeScreen() {
   const recipes = listRecipes();
@@ -89,6 +99,15 @@ export function renderRecipeScreen() {
   }
 
   // Rows are spread flat so the screen returns a Node[] of elements, never a nested array.
-  const body = recipes.length === 0 ? [emptyState()] : recipes.map((recipe) => recipeRow(recipe, byId));
-  return [el("h1", "", "Рецепты"), el("div", "screen-actions screen-actions-main", ...actions), ...body];
+  const head = [el("h1", "", "Рецепты"), el("div", "screen-actions screen-actions-main", ...actions)];
+  if (recipes.length === 0) return [...head, emptyState()];
+
+  // FT-78: display-only name filter — storage is never modified by the filter.
+  const searchInput = el("input", "list-filter");
+  searchInput.type = "search";
+  searchInput.placeholder = "Поиск рецепта…";
+  const rowsNode = el("div", "list-body");
+  searchInput.addEventListener("input", () => renderRows(rowsNode, recipes, byId, searchInput.value.trim().toLowerCase()));
+  renderRows(rowsNode, recipes, byId, "");
+  return [...head, searchInput, rowsNode];
 }
