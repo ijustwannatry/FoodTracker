@@ -13,10 +13,12 @@ function navigate(hash) {
   window.location.hash = hash;
 }
 
-/** Human-readable kcal label for an ingredient entry, e.g. "78 ккал/шт". */
+/** Human-readable kcal label, e.g. "78 ккал/шт"; «Имя: ккал не указано» when kcal is null. */
 function kcalLabel(entry) {
   const perPiece = entry.unitMode === "perPiece";
-  return `${entry.name}: ${perPiece ? entry.kcalPerPiece : entry.kcalPer100g} ккал/${perPiece ? "шт" : "100 г"}`;
+  const kcal = perPiece ? entry.kcalPerPiece : entry.kcalPer100g;
+  if (kcal == null) return `${entry.name}: ккал не указано`;
+  return `${entry.name}: ${kcal} ккал/${perPiece ? "шт" : "100 г"}`;
 }
 
 /** Error message if any nutrients value is negative or non-finite, else null. */

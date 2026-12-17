@@ -77,8 +77,12 @@ function createItemRow(ing, onRemove, preset = null) {
 
   if (preset) {
     if (Number.isFinite(preset.quantity)) qty.value = String(preset.quantity);
-    if (preset.unit && !unitSelect.querySelector(`option[value="${preset.unit}"]`)) unitSelect.append(unitOption(preset.unit));
-    if (preset.unit) unitSelect.value = preset.unit;
+    // FP-13: check options by value loop, not a CSS selector — a crafted unit must not throw.
+    if (preset.unit) {
+      const hasOption = [...unitSelect.options].some((opt) => opt.value === preset.unit);
+      if (!hasOption) unitSelect.append(unitOption(preset.unit));
+      unitSelect.value = preset.unit;
+    }
   }
   syncQtyHighlight(); // initial state — edit-mode presets may carry a valid quantity
 
