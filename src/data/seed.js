@@ -2,7 +2,7 @@
 // Pure data layer: no DOM, only imports from domain/data (AGENTS.md §5).
 
 import { addIngredient, listIngredients } from "./ingredientRepo.js";
-import catalogSeed from "../../catalog-seed.json";
+import catalogSeed from "../../catalog-seed.json" with { type: "json" };
 
 const SEED_MODES = new Set(["perPiece", "per100g"]);
 
@@ -16,7 +16,7 @@ function isNonNegativeNumber(value) {
  * @param {unknown} data parsed catalog-seed.json content
  * @throws {Error} Russian message when the file violates the schema
  */
-function validateSeed(data) {
+export function validateSeed(data) {
   if (!data || data.v !== 1 || data.type !== "catalog" || !Array.isArray(data.ingredients)) {
     throw new Error("Файл справочника повреждён: ожидается каталог формата v1.");
   }
