@@ -4,7 +4,20 @@ import { render } from "./dom.js";
 
 /** @typedef {{ name: string; params: Record<string, string> }} Route */
 
-const decode = (segment) => decodeURIComponent(segment);
+/**
+ * Route result for an id segment. A malformed percent escape returns null, so
+ * matchRoute falls through to the notFound screen instead of throwing (FP-16).
+ * @param {string} name route name
+ * @param {string} segment raw (still encoded) path segment
+ * @returns {{ name: string; params: { id: string } }|null}
+ */
+function idRoute(name, segment) {
+  try {
+    return { name, params: { id: decodeURIComponent(segment) } };
+  } catch {
+    return null;
+  }
+}
 
 // FT-37: entry point for the ingredient screens - last rendered route outside the
 // ingredient family; the catalog "back" button returns there.
@@ -38,13 +51,13 @@ export function matchRoute(hash) {
   if (path === "/recipe/new") return { name: "recipeNew", params: {} };
 
   let m = path.match(/^\/ingredient\/([^/]+)$/);
-  if (m) return { name: "ingredientDetail", params: { id: decode(m[1]) } };
+  if (m) return idRoute("ingredientDetail", m[1]);
 
   m = path.match(/^\/recipe\/([^/]+)\/edit$/);
-  if (m) return { name: "recipeEdit", params: { id: decode(m[1]) } };
+  if (m) return idRoute("recipeEdit", m[1]);
 
   m = path.match(/^\/recipe\/([^/]+)$/);
-  if (m) return { name: "recipeView", params: { id: decode(m[1]) } };
+  if (m) return idRoute("recipeView", m[1]);
 
   return null;
 }

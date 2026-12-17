@@ -7,6 +7,41 @@ import JSQR from "jsqr";
 const MAX_IMAGE_SIDE = 2048; // cap the decode size for large photos
 const MAX_CAMERA_SIDE = 640; // cap camera-frame decode size to reduce device load
 
+let titleSeq = 0; // unique heading ids for aria-labelledby across repeated opens (FP-15)
+
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/** Cycle Tab/Shift+Tab inside the overlay (FP-15; same pattern as shareModal). @param {HTMLElement} overlay @param {KeyboardEvent} event */
+function trapTab(overlay, event) {
+  const focusables = [...overlay.querySelectorAll(FOCUSABLE)].filter((node) => !node.disabled);
+  if (focusables.length === 0) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  const wrapToStart = event.shiftKey && (active === first || !overlay.contains(active));
+  const wrapToEnd = !event.shiftKey && (active === last || !overlay.contains(active));
+  if (wrapToStart || wrapToEnd) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
+}
+
+/** Hide the page behind the open overlay from AT and focus (FP-15). */
+function hideApp() {
+  const app = document.querySelector("#app");
+  if (!app) return;
+  app.setAttribute("aria-hidden", "true");
+  app.inert = true;
+}
+
+/** Undo hideApp() when the overlay closes (FP-15). */
+function showApp() {
+  const app = document.querySelector("#app");
+  if (!app) return;
+  app.removeAttribute("aria-hidden");
+  app.inert = false;
+}
+
 /** Draw `source` at `width` x `height` onto a scratch canvas, run jsQR on it. @returns {string|null} */
 function decodeSource(source, width, height) {
   const canvas = document.createElement("canvas");
@@ -30,12 +65,20 @@ function createOverlay(title) {
   const status = el("p", "muted");
   const closeBtn = el("button", "", "Закрыть");
   const overlay = el("div", "qr-overlay");
-  overlay.append(el("h2", "", title), body, status, closeBtn);
+  // FP-15: modal semantics matching the shareModal pattern.
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  const titleId = `qr-scanner-title-${++titleSeq}`;
+  overlay.setAttribute("aria-labelledby", titleId);
+  const heading = el("h2", "", title);
+  heading.id = titleId;
+  overlay.append(heading, body, status, closeBtn);
   return { overlay, body, status, closeBtn };
 }
 
 /** Open the full-screen camera scanner; on success calls `onText(data)` and closes. */
 export function openCameraScanner(onText) {
+  const opener = document.activeElement; // FP-15: focus returns to the opener on close
   const { overlay, body, status, closeBtn } = createOverlay("Сканирование QR");
   document.body.append(overlay);
   let stream = null;
@@ -45,10 +88,24 @@ export function openCameraScanner(onText) {
   function close() {
     cancelAnimationFrame(frameId);
     if (stream) for (const track of stream.getTracks()) track.stop();
+    document.removeEventListener("keydown", onKey);
+    window.removeEventListener("hashchange", close);
     overlay.remove();
+    showApp();
+    if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
   }
+  const onKey = (event) => {
+    if (event.key === "Escape") close();
+    else if (event.key === "Tab") trapTab(overlay, event); // FP-15: focus stays inside the overlay
+  };
+  document.addEventListener("keydown", onKey);
+  // FP-15: browser-back navigation closes the scanner; camera tracks stop at once.
+  window.addEventListener("hashchange", close);
   closeBtn.addEventListener("click", close);
   overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
+  hideApp();
+  overlay.tabIndex = -1; // FP-15: move focus into the dialog on open
+  overlay.focus();
 
   /** Attach the stream to a <video> element and run the jsQR frame loop until a code is found. */
   function startVideo(mediaStream) {
