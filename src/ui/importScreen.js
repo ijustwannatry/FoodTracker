@@ -70,9 +70,12 @@ const IMPORT_INSTRUCTION = `Как получить JSON из нейросети
 
 /** Render the import screen. @returns {Node[]} nodes for #app */
 export function renderImportScreen() {
-  const input = el("textarea", "");
+  const input = el("textarea", "import-textarea");
+  input.id = "import-json-input";
   input.rows = 8;
   const resultSlot = el("div");
+  // FT-74: errors rendered into the persistent slot are announced politely
+  resultSlot.setAttribute("aria-live", "polite");
   let preview = null; // null | {error: string} | recipe | catalog | recipes preview
 
   /** Replace the result slot with the current state: hint, error or preview plus apply button. */
@@ -203,15 +206,17 @@ export function renderImportScreen() {
 
   const copyStatus = el("p", "muted");
   copyStatus.style.display = "none";
+  // FT-74: copy status is announced to screen readers
+  copyStatus.setAttribute("aria-live", "polite");
   const copyBtn = el("button", "btn-secondary", "Копировать промпт");
   copyBtn.addEventListener("click", async () => {
+    copyStatus.style.display = ""; // FT-74: region visible before text changes so aria-live announces it
     try {
       await navigator.clipboard.writeText(PROMPT_TEXT);
       copyStatus.textContent = "Промпт скопирован в буфер обмена.";
     } catch (error) {
       copyStatus.textContent = "Не удалось скопировать: буфер обмена доступен только на localhost или HTTPS.";
     }
-    copyStatus.style.display = "";
   });
 
   const scanBtn = el("button", "btn-secondary", "Сканировать QR");
@@ -236,16 +241,25 @@ export function renderImportScreen() {
   const parseBtn = el("button", "", "Разобрать");
   parseBtn.addEventListener("click", doParse);
 
+  // FT-74: visible label for the JSON textarea
+  const inputLabel = el("label", "import-label", "Введите JSON");
+  inputLabel.setAttribute("for", input.id);
+
   paint();
   return [
     el("h1", "", "Импорт из JSON"),
     el("div", "screen-actions", backBtn),
-    el("p", "muted", IMPORT_INSTRUCTION),
-    copyBtn,
-    copyStatus,
-    input,
-    el("div", "form-actions", parseBtn),
-    el("div", "form-actions", scanBtn, photoBtn, fileInput),
+    el("div", "import-block", el("p", "muted", IMPORT_INSTRUCTION)),
+    el("div", "import-block",
+      el("h2", "", "Текст JSON"),
+      copyBtn,
+      copyStatus,
+      inputLabel,
+      input,
+      el("div", "form-actions", parseBtn)),
+    el("div", "import-block",
+      el("h2", "", "QR-код"),
+      el("div", "form-actions", scanBtn, photoBtn, fileInput)),
     resultSlot
   ];
 }
