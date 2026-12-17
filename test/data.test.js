@@ -113,3 +113,12 @@ assert.equal(opt.cookedWeightG, null);
 assert.throws(() => addRecipe({ name: "X", items: [], portions: -2 }), />= 0/);
 assert.throws(() => addRecipe({ name: "X", items: [], cookedWeightG: Infinity }), />= 0/);
 assert.throws(() => addRecipe({ name: "X", items: [], photoId: "  " }), /идентификатор фото/);
+
+// --- FT-94 (FP-1): duplicate ingredient ids are rejected in the data layer (§2) ---
+assert.throws(() => addRecipe({ name: "Дубликат", items: [{ ingredientId: milk.id, quantity: 1, unit: "ml" }, { ingredientId: milk.id, quantity: 2, unit: "ml" }] }), /уже добавлен/);
+const oneItem = addRecipe({ name: "Уникальные", items: [{ ingredientId: milk.id, quantity: 1, unit: "ml" }] });
+assert.equal(oneItem.items.length, 1); // unique ids still pass
+
+// --- FT-94 (FP-4): photoId is trimmed before it is stored ---
+const withPhoto = addRecipe({ name: "Фото", items: [], photoId: "  ph_test  " });
+assert.equal(withPhoto.photoId, "ph_test");

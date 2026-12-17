@@ -4,7 +4,7 @@
 
 import { storage } from "./storage.js";
 import { generatePhotoId } from "./photo.js";
-import { getPhoto, putPhoto } from "./photoStore.js";
+import { getPhoto, putPhoto, deletePhoto, listPhotoIds } from "./photoStore.js";
 import { isValidQuantity } from "../domain/validation.js";
 import { UNITS } from "../domain/units.js";
 
@@ -67,10 +67,16 @@ function normalizeItem(item) {
   return { ingredientId, quantity: item.quantity, unit: item.unit };
 }
 
-/** @returns {RecipeItem[]} normalized items array */
+/** @returns {RecipeItem[]} normalized items array; duplicate ingredient ids are rejected (§2) */
 function normalizeItems(items) {
   if (!Array.isArray(items)) throw new Error("Некорректный список позиций рецепта");
-  return items.map(normalizeItem);
+  const result = items.map(normalizeItem);
+  const seen = new Set();
+  for (const item of result) {
+    if (seen.has(item.ingredientId)) throw new Error("Ингредиент уже добавлен в рецепт");
+    seen.add(item.ingredientId);
+  }
+  return result;
 }
 
 /** Optional non-negative number (portions, cookedWeightG): null/undefined → null. */
@@ -87,11 +93,11 @@ function normalizeName(name) {
   return result;
 }
 
-/** Validate the optional photo id: a non-empty string, or null when absent. */
+/** Validate the optional photo id: a non-empty string (trimmed), or null when absent. */
 function normalizePhotoId(value) {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string" || value.trim() === "") throw new Error("Некорректный идентификатор фото");
-  return value;
+  return value.trim();
 }
 
 /**
@@ -231,4 +237,28 @@ export async function migrateLegacyPhotos() {
   }
   if (migrated > 0) saveAll(list);
   return migrated;
+}
+
+/**
+ * Startup sweep (FT-94): delete IDB photo records that no recipe references.
+ * Covers orphan paths: a failed recipe delete and a concurrent recipe delete
+ * during pickPhoto. Best-effort: any failure resolves to 0 and never blocks
+ * startup.
+ * @returns {Promise<number>} number of removed orphan records
+ */
+export async function sweepOrphanPhotos() {
+  try {
+    const referenced = new Set(loadAll().map((recipe) => recipe.photoId).filter(Boolean));
+    const ids = await listPhotoIds();
+    let removed = 0;
+    for (const id of ids) {
+      if (!referenced.has(id)) {
+        await deletePhoto(id);
+        removed += 1;
+      }
+    }
+    return removed;
+  } catch {
+    return 0; // best-effort — startup must never block on photo cleanup
+  }
 }

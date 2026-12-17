@@ -89,3 +89,27 @@ export async function deletePhoto(id) {
     tx.onabort = () => reject(tx.error || new Error("Транзакция удаления прервана"));
   });
 }
+
+/**
+ * List all stored photo ids, in key order.
+ * @returns {Promise<string[]>} stored photo ids (empty array when the store is empty)
+ */
+export async function listPhotoIds() {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const ids = [];
+    const request = tx.objectStore(STORE_NAME).openKeyCursor();
+    request.onsuccess = (event) => {
+      const cursor = event.target.result;
+      if (!cursor) {
+        resolve(ids);
+        return;
+      }
+      ids.push(cursor.key);
+      cursor.continue();
+    };
+    request.onerror = () => reject(new Error("Не удалось прочитать список фото"));
+    tx.onabort = () => reject(tx.error || new Error("Транзакция чтения прервана"));
+  });
+}

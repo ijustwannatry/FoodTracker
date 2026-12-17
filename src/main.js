@@ -1,6 +1,6 @@
 // Bootstrap: seed the catalog on first run, then start the hash router with the app screens.
 import { seedIfEmpty } from "./data/seed.js";
-import { migrateLegacyPhotos } from "./data/recipeRepo.js";
+import { migrateLegacyPhotos, sweepOrphanPhotos } from "./data/recipeRepo.js";
 import { el } from "./ui/dom.js";
 import { startRouter } from "./ui/router.js";
 import { renderRecipeScreen } from "./ui/recipeList.js";
@@ -21,6 +21,7 @@ try {
   errLine.textContent = err instanceof Error ? err.message : String(err);
 }
 await migrateLegacyPhotos(); // FT-50: move legacy embedded photos into IndexedDB before the UI starts
+sweepOrphanPhotos(); // FT-94: best-effort cleanup of orphan photo blobs; never blocks startup
 
 const app = document.querySelector("#app");
 
