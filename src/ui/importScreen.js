@@ -58,8 +58,8 @@ function errorLines(messages) {
   return messages.map((message) => el("p", "form-error", message));
 }
 
-/** Russian plural suffix for "рецепт": 1 -> "", 2-4 (not 12-14) -> "а", else "ов". @param {number} n */
-function recipePlural(n) {
+/** Russian plural suffix for "рецепт": 1 -> "", 2-4 (not 12-14) -> "а", else "ов". Exported for tests (FT-98). @param {number} n */
+export function recipePlural(n) {
   const last = n % 10;
   const tens = Math.floor(n / 10) % 10;
   if (last === 1 && tens !== 1) return "";
