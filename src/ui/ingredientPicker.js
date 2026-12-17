@@ -108,6 +108,7 @@ export function createIngredientPicker(api) {
       formBuilt = true;
     }
     addWrap.style.display = addWrap.style.display === "none" ? "" : "none";
+    if (addWrap.style.display !== "none") addWrap.scrollIntoView({ block: "nearest" }); // FT-79: opened inline form fields come into view
   });
 
   refresh();

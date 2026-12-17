@@ -114,6 +114,8 @@ a { color: var(--color-primary); }
 
 /* FT-15: recipe form action buttons */
 .form-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+/* FT-79: sticky actions row — «Сохранить» stays reachable while the form scrolls */
+.recipe-form .form-actions { position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--border-soft); padding-top: 8px; }
 
 /* FT-16: recipe view totals */
 .recipe-total { font-weight: 700; font-size: 1.1rem; }
