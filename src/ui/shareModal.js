@@ -1,11 +1,46 @@
 // Share modal: QR image (dataURL) + read-only payload text + copy button.
 // Length rules per AGENTS.md §12 (warn >1500 chars, refuse >2500) plus a UTF-8 byte-capacity guard.
 // FT-66: role="dialog" + aria-modal, Escape closes, focus returns to the opener.
+// FT-72: focus trap (Tab/Shift+Tab cycle), aria-labelledby heading, #app hidden while open.
 
 import { el } from "./dom.js";
 import { generateQrDataUrl, qrFitsInCode, qrLengthStatus, QR_WARN_LIMIT, QR_MAX_LIMIT } from "../share/qr.js";
 
 let activeClose = null; // close handler of the open instance — dedup and listener cleanup
+let titleSeq = 0; // unique heading ids for aria-labelledby across repeated opens
+
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/** Cycle Tab/Shift+Tab inside the modal (FT-72). @param {HTMLElement} modal @param {KeyboardEvent} event */
+function trapTab(modal, event) {
+  const focusables = [...modal.querySelectorAll(FOCUSABLE)].filter((node) => !node.disabled);
+  if (focusables.length === 0) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  const wrapToStart = event.shiftKey && (active === first || !modal.contains(active));
+  const wrapToEnd = !event.shiftKey && (active === last || !modal.contains(active));
+  if (wrapToStart || wrapToEnd) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
+}
+
+/** Hide the page behind an open modal from AT and focus (FT-72). */
+function hideApp() {
+  const app = document.querySelector("#app");
+  if (!app) return;
+  app.setAttribute("aria-hidden", "true");
+  app.inert = true;
+}
+
+/** Undo hideApp() when the modal closes (FT-72). */
+function showApp() {
+  const app = document.querySelector("#app");
+  if (!app) return;
+  app.removeAttribute("aria-hidden");
+  app.inert = false;
+}
 
 /** "Копировать текст" button plus a status line for success/failure. @param {string} payload */
 function copyBlock(payload) {
@@ -32,9 +67,14 @@ export function openShareModal(title, payload) {
   const modal = el("div", "share-modal");
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
+  // FT-72: the heading labels the dialog for screen readers.
+  const titleId = `share-modal-title-${++titleSeq}`;
+  modal.setAttribute("aria-labelledby", titleId);
   const content = el("div", "share-modal-content");
 
-  content.appendChild(el("h2", "", title));
+  const heading = el("h2", "", title);
+  heading.id = titleId;
+  content.appendChild(heading);
 
   const status = qrLengthStatus(payload);
   if (status === "refuse" || !qrFitsInCode(payload)) {
@@ -66,9 +106,13 @@ export function openShareModal(title, payload) {
     activeClose = null;
     document.removeEventListener("keydown", onKey);
     modal.remove();
+    showApp();
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
   };
-  const onKey = (event) => { if (event.key === "Escape") close(); };
+  const onKey = (event) => {
+    if (event.key === "Escape") close();
+    else if (event.key === "Tab") trapTab(modal, event); // FT-72: focus stays inside the modal
+  };
   document.addEventListener("keydown", onKey);
   activeClose = close;
 
@@ -79,4 +123,7 @@ export function openShareModal(title, payload) {
   modal.appendChild(content);
   modal.addEventListener("click", (event) => { if (event.target === modal) close(); });
   document.body.appendChild(modal);
+  hideApp();
+  modal.tabIndex = -1; // FT-72: move focus into the dialog on open
+  modal.focus();
 }
