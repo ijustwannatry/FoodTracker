@@ -15,7 +15,10 @@ try {
 } catch (err) {
   // FT-68: an invalid seed file must not crash the app — show the Russian
   // error on the body, since the router replaces #app content on every route.
-  document.body.prepend(el("p", "form-error", err instanceof Error ? err.message : String(err)));
+  const errLine = el("p", "form-error");
+  errLine.setAttribute("aria-live", "polite"); // FT-83: form errors are announced by screen readers
+  document.body.prepend(errLine);
+  errLine.textContent = err instanceof Error ? err.message : String(err);
 }
 await migrateLegacyPhotos(); // FT-50: move legacy embedded photos into IndexedDB before the UI starts
 

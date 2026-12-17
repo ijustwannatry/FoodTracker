@@ -184,6 +184,8 @@ export function renderRecipeForm(recipeId) {
 
   // FT-38: unsaved form state survives navigation to the catalog via a sessionStorage draft.
   const draft = loadDraft(recipeId);
+  // FT-83: make draft restoration visible; an empty draft (form left untouched) shows no hint.
+  const draftHasContent = Boolean(draft) && Boolean(draft.name || (draft.items && draft.items.length) || draft.processText || draft.portions != null || draft.cookedWeightG != null);
 
   const nameInput = el("input", "recipe-name-input");
   nameInput.type = "text";
@@ -383,6 +385,7 @@ export function renderRecipeForm(recipeId) {
   updatePreview();
 
   const errorLine = el("p", "form-error");
+  errorLine.setAttribute("aria-live", "polite"); // FT-83: form errors are announced by screen readers
   function showError(message) {
     errorLine.textContent = message;
   }
@@ -458,6 +461,7 @@ export function renderRecipeForm(recipeId) {
 
   return [
     el("h1", "", editing ? "Редактирование рецепта" : "Новый рецепт"),
+    ...(draftHasContent ? [el("p", "muted", "Черновик восстановлен")] : []), // FT-83
     el(
       "div",
       "recipe-form",

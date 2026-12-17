@@ -56,8 +56,11 @@ export function matchRoute(hash) {
  */
 export function startRouter(root, screens) {
   let prevRoute = null; // FT-38: previous route, to detect leaving a recipe form screen
+  const scrollMemory = new Map(); // FT-83: hash -> scrollY, restores position on a round trip
+  let prevHash = "";
 
   const update = () => {
+    scrollMemory.set(prevHash, window.scrollY); // FT-83: remember the scroll of the route being left
     const route = matchRoute(window.location.hash);
     if (route && !INGREDIENT_ROUTES.has(route.name)) entryPointHash = canonicalHash(window.location.hash);
     if (prevRoute && FORM_ROUTES.has(prevRoute.name) && recipeDraftSaver) { // FT-38: persist draft on leave
@@ -69,6 +72,9 @@ export function startRouter(root, screens) {
     const content = screen(route ? route.params : {});
     render(root, ...(Array.isArray(content) ? content : [content]));
     prevRoute = route;
+    prevHash = window.location.hash;
+    const savedScroll = scrollMemory.get(prevHash); // FT-83: restore the position when returning to a route
+    if (savedScroll !== undefined) window.scrollTo(0, savedScroll);
   };
 
   window.addEventListener("hashchange", update);
