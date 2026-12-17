@@ -1,7 +1,10 @@
 // Service worker for the FoodTracker PWA build: offline support via runtime caching.
 // Navigations are network-first (so new deploys are picked up), cached assets are cache-first.
 
-const CACHE_NAME = "foodtracker-v1";
+// The build hash is injected by vite.config.js at build time; every deploy
+// with changed assets gets a new cache name, and activate below deletes all
+// caches with a different name.
+const CACHE_NAME = "foodtracker-407342b7";
 const INDEX_URL = new URL("index.html", self.location.href);
 
 self.addEventListener("install", (event) => {
