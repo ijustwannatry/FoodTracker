@@ -46,7 +46,7 @@ function deleteWarningTitle(n) {
 
 /** View mode: name, type, kcal, nutrients table, actions. @param {object} ing ingredient */
 function viewMode(ing) {
-  const editBtn = el("button", "", "Редактировать");
+  const editBtn = el("button", "", "Изменить"); // FT-75: one verb across all screens
   editBtn.addEventListener("click", () => updateScreen(ing.id, true));
   // Single-ingredient catalog payload (AGENTS.md §12); the share modal provides QR + copy button.
   const exportBtn = el("button", "btn-secondary", "Экспорт JSON");

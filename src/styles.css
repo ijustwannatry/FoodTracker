@@ -7,7 +7,8 @@
   --color-primary-hover: #2456b8;
   --color-danger: #b3261e;
   --color-warn: #a05a00;
-  --color-muted: #6b7480;
+  /* FT-75: muted text meets WCAG AA 4.5:1 on the body background */
+  --color-muted: #66707c;
   --surface: #fff;
   --surface-alt: #fbfcfd;
   --surface-pressed: #e9edf3;

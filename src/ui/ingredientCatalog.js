@@ -90,6 +90,7 @@ export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Со
   }
 
   const errorEl = el("p", "form-error");
+  errorEl.setAttribute("aria-live", "polite"); // FT-75: form errors are announced by screen readers
   const submitBtn = el("button", "", submitLabel);
   submitBtn.type = "submit";
 
@@ -177,8 +178,9 @@ function listView() {
   const ingredients = listIngredients();
   const addForm = createIngredientForm({}, (data) => { try { addIngredient(data); updateScreen(); } catch (error) { return error.message; } }, "Добавить");
   // Rows are spread flat so the screen returns a Node[] of elements, never a nested array.
+  // FT-75: the empty catalog uses the same .empty-state block as the recipe list.
   const body = ingredients.length === 0
-    ? [el("p", "muted", "Справочник пуст — добавьте первый ингредиент.")]
+    ? [el("div", "empty-state", el("p", "muted", "Справочник пуст — добавьте первый ингредиент."))]
     : ingredients.map(ingredientRow);
   const backBtn = el("button", "btn-secondary", "Назад");
   backBtn.addEventListener("click", () => navigate(catalogEntryHash()));

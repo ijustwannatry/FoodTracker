@@ -84,6 +84,7 @@ export function renderRecipeView(id) {
   let photoData = null; // {full, thumb} dataURLs loaded from IndexedDB when a photo exists
   let photoLoaded = false; // set once the stored blob has been fetched (or found absent)
   const errorLine = el("p", "form-error");
+  errorLine.setAttribute("aria-live", "polite"); // FT-75: photo errors are announced by screen readers
   const photoBlock = el("div", "recipe-photo");
 
   function setPhotoError(message) {
