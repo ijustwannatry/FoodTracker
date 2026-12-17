@@ -62,6 +62,8 @@ a { color: var(--color-primary); }
    beside the row because nested buttons are invalid */
 .catalog-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .catalog-row .recipe-row { flex: 1; min-width: 0; margin-bottom: 0; }
+/* FT-80: collapsible add-form section in the catalog (same pattern as the picker inline form) */
+.catalog-add { margin-top: 8px; }
 
 /* FT-56: uniform recipe list rows — fixed grid columns thumb | name (ellipsis) | metrics */
 .recipe-list-row { display: grid; width: 100%; grid-template-columns: 48px minmax(0, 1fr) 120px; }

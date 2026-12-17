@@ -162,6 +162,28 @@ function updateScreen(editingId = null) {
   render(document.querySelector("#app"), ...renderIngredientCatalog(editingId));
 }
 
+/** Collapsible add-form section (FT-80): hidden by default, opened by a
+ * toggle button — same pattern as the picker inline form. The form is built
+ * lazily on first open; after a successful add the whole screen re-renders,
+ * so the form comes back hidden and empty.
+ * @param {(data: object) => (string|undefined)} onSubmit passed through to createIngredientForm
+ * @returns {[HTMLElement, HTMLElement]} [toggle button, hidden form wrapper] */
+function collapsibleAddForm(onSubmit) {
+  const toggle = el("button", "", "+ Добавить ингредиент");
+  const wrap = el("div", "catalog-add");
+  wrap.style.display = "none";
+  let built = false;
+  toggle.addEventListener("click", () => {
+    if (!built) {
+      wrap.append(createIngredientForm({}, onSubmit, "Добавить"));
+      built = true;
+    }
+    wrap.style.display = wrap.style.display === "none" ? "" : "none";
+    if (wrap.style.display !== "none") wrap.scrollIntoView({ block: "nearest" }); // FT-79 pattern
+  });
+  return [toggle, wrap];
+}
+
 /** Inline edit mode: pre-filled form + cancel button. @param {object} ing ingredient being edited */
 function editView(ing) {
   const data = { name: ing.name, unitMode: ing.unitMode, kcalPerPiece: ing.kcalPerPiece, kcalPer100g: ing.kcalPer100g, nutrients: ing.nutrients };
@@ -173,17 +195,18 @@ function editView(ing) {
   return [el("h1", "", `Редактирование: ${ing.name}`), form, el("div", "screen-actions", cancelBtn, backBtn)];
 }
 
-/** List mode: add form + catalog rows. @returns {Node[]} */
+/** List mode: collapsible add form + catalog rows. @returns {Node[]} */
 function listView() {
   const ingredients = listIngredients();
-  const addForm = createIngredientForm({}, (data) => { try { addIngredient(data); updateScreen(); } catch (error) { return error.message; } }, "Добавить");
+  // FT-80: the add form is collapsed by default — the list is the main content.
+  const [addToggle, addWrap] = collapsibleAddForm((data) => { try { addIngredient(data); updateScreen(); } catch (error) { return error.message; } });
   const backBtn = el("button", "btn-secondary", "Назад");
   backBtn.addEventListener("click", () => navigate(catalogEntryHash()));
   const exportBtn = el("button", "btn-secondary", "Экспорт справочника");
   exportBtn.addEventListener("click", () => openShareModal("Экспорт справочника", serializeCatalogShare(ingredients)));
   const head = [el("h1", "", "Справочник ингредиентов"), el("div", "screen-actions", exportBtn, backBtn)];
   // FT-75: the empty catalog uses the same .empty-state block as the recipe list.
-  if (ingredients.length === 0) return [...head, addForm, el("div", "empty-state", el("p", "muted", "Справочник пуст — добавьте первый ингредиент."))];
+  if (ingredients.length === 0) return [...head, addToggle, addWrap, el("div", "empty-state", el("p", "muted", "Справочник пуст — добавьте первый ингредиент."))];
 
   // FT-78: display-only name filter — storage is never modified by the filter.
   const searchInput = el("input", "list-filter");
@@ -201,7 +224,7 @@ function listView() {
   };
   searchInput.addEventListener("input", renderRows);
   renderRows();
-  return [...head, searchInput, addForm, rowsNode];
+  return [...head, searchInput, addToggle, addWrap, rowsNode];
 }
 
 /** Render the ingredient catalog screen. @param {string|null} [editingId] inline edit mode when set; @returns {Node[]} nodes for #app */
