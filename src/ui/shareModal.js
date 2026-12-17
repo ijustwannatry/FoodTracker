@@ -116,7 +116,8 @@ export function openShareModal(title, payload) {
   document.addEventListener("keydown", onKey);
   activeClose = close;
 
-  const closeBtn = el("button", "", "Закрыть");
+  // FT-81: «Закрыть» — secondary action; the copy button keeps the primary style.
+  const closeBtn = el("button", "btn-secondary", "Закрыть");
   closeBtn.addEventListener("click", close);
   content.appendChild(el("div", "share-modal-actions", ...copyBlock(payload), closeBtn));
 

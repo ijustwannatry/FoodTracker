@@ -126,11 +126,12 @@ a { color: var(--color-primary); }
 /* FT-20/FT-22: share modal */
 .share-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(28, 35, 48, 0.5); }
 .share-modal-content { width: calc(100% - 32px); max-width: 440px; max-height: 90vh; overflow-y: auto; background: var(--surface); border-radius: var(--radius); padding: calc(20px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px)); }
-.share-qr { display: block; width: 260px; max-width: 100%; margin: 0 auto 12px; }
+.share-qr { display: block; width: 260px; max-width: 100%; max-height: min(260px, 40vh); object-fit: contain; margin: 0 auto 12px; }
 .share-text { width: 100%; min-height: 96px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 8px; overflow: auto; }
 .share-note.warn { color: var(--color-warn); }
 .share-copy-status { min-height: 1.4em; margin: 6px 0 0; text-align: right; }
-.share-modal-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+/* FT-81: sticky actions row — buttons stay visible while the modal content scrolls */
+.share-modal-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; position: sticky; bottom: 0; background: var(--surface); padding-top: 8px; }
 
 /* FT-21/FT-22: QR scanner overlay */
 .qr-overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #1c2330; color: var(--surface); }
