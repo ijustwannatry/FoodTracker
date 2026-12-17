@@ -111,8 +111,10 @@ export function mapRecipesImport(payload, ingredients) {
     const label = `«${r.name.trim()}»: `;
     if (!Array.isArray(r.items)) { errors.push(label + 'Поле items должно быть массивом — рецепт пропущен'); continue; }
     const m = mapRecipeImport({ name: r.name, items: r.items, portions: r.portions, weight: r.weight, text: r.text }, [...ingredients, ...createMap.values()]);
-    for (const e of m.errors) errors.push(label + e);
-    for (const w of m.warnings) warnings.push(label + w);
+    // FT-99: item-level messages already contain the ingredient name;
+    // the recipe label would duplicate the name layer. Push them as-is.
+    for (const e of m.errors) errors.push(e);
+    for (const w of m.warnings) warnings.push(w);
     for (const c of m.toCreate) if (!createMap.has(c.name)) createMap.set(c.name, c);
     drafts.push(m.recipeDraft);
   }
