@@ -28,6 +28,13 @@ function swCacheVersion() {
       for (const name of names.sort()) {
         if (/\.(js|css)$/.test(name)) hash.update(readFileSync(join(assetsDir, name)));
       }
+      // FT-95 (FP-6): the manifest has no content hash of its own; include it
+      // so a manifest-only change still produces a new cache name.
+      try {
+        hash.update(readFileSync(join(outDir, "manifest.webmanifest")));
+      } catch {
+        // manifest absent — nothing extra to hash
+      }
       const swPath = join(outDir, "sw.js");
       const sw = readFileSync(swPath, "utf8");
       const digest = hash.digest("hex").slice(0, 8);

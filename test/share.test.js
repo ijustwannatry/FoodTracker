@@ -23,6 +23,12 @@ assert.equal(mapRecipeImport(noKcal, [egg]).toCreate.length, 0); // no kcal → 
 const bad = mapRecipeImport(parseSharePayload('{"v":1,"type":"recipe","name":"X","items":[["Яйцо",2,"g",78]],"portions":null,"weight":null,"text":""}'), [egg]);
 assert.equal(bad.warnings.length, 1); assert.equal(bad.recipeDraft.items[0].unit, 'pc'); // unit conflict coerced + warned
 
+// FT-95 (FP-7): a duplicate name inside one recipe is skipped with a warning (§2)
+const dupKnown = mapRecipeImport(parseSharePayload('{"v":1,"type":"recipe","name":"X","items":[["Яйцо",2,"pc",78],["Яйцо",3,"pc",78]],"portions":null,"weight":null,"text":""}'), [egg]);
+assert.equal(dupKnown.recipeDraft.items.length, 1); assert.equal(dupKnown.warnings.length, 1); // first occurrence kept
+const dupNew = mapRecipeImport(parseSharePayload('{"v":1,"type":"recipe","name":"X","items":[["Свёкла",200,"g",80],["Свёкла",100,"g",75]],"portions":null,"weight":null,"text":""}'), [egg]);
+assert.equal(dupNew.recipeDraft.items.length, 1); assert.equal(dupNew.toCreate.length, 1); assert.equal(dupNew.warnings.length, 1); // auto-created duplicate skipped too
+
 assert.throws(() => parseSharePayload('{"v":1,'), /Некорректный JSON/); // broken JSON → clear error
 assert.throws(() => parseSharePayload('{"v":2,"type":"recipe","name":"X","items":[],"portions":null,"weight":null,"text":""}'), /версия/);
 assert.throws(() => parseSharePayload('{"v":1,"type":"other"}'), /тип/);

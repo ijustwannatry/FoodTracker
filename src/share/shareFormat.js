@@ -77,12 +77,15 @@ export function parseSharePayload(text) {
 export function mapRecipeImport(payload, ingredients) {
   const byName = new Map(ingredients.map((i) => [String(i.name).trim(), i]));
   const draftItems = [], matched = new Set(), createMap = new Map(), errors = [], warnings = [];
+  const seen = new Set(); // FT-95 (FP-7): one item per name inside a recipe (§2)
   for (const t of payload.items ?? []) {
     if (!Array.isArray(t) || t.length < 4 || typeof t[0] !== 'string' || !t[0].trim()) { errors.push('Позиция с неверным форматом пропущена'); continue; }
     const name = t[0].trim();
     if (!okNum(t[1])) { errors.push(`«${name}»: количество не указано или неверно`); continue; }
     if (t[2] !== 'g' && t[2] !== 'ml' && t[2] !== 'pc') { errors.push(`«${name}»: неизвестная единица «${String(t[2])}»`); continue; }
     if (t[3] != null && !okNum(t[3])) { errors.push(`«${name}»: неверное значение ккал`); continue; }
+    if (seen.has(name)) { warnings.push(`«${name}»: дубликат — позиция пропущена`); continue; }
+    seen.add(name);
     const ex = byName.get(name);
     if (!ex) {
       if (t[3] == null) { errors.push(`«${name}»: не указано ккал — позиция пропущена`); continue; }

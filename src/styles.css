@@ -26,6 +26,8 @@
   /* scanner overlay stays dark in both schemes */
   --overlay-solid: #1c2330;
   --overlay-solid-text: #fff;
+  /* FT-95 (FP-9): the QR video background is black in both schemes */
+  --video-bg: #000;
 }
 
 body {
@@ -146,7 +148,7 @@ a { color: var(--color-primary); }
 
 /* FT-21/FT-22: QR scanner overlay */
 .qr-overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--overlay-solid); color: var(--overlay-solid-text); }
-.qr-overlay video { max-width: 96vw; max-height: 52vh; border-radius: var(--radius); background: #000; }
+.qr-overlay video { max-width: 96vw; max-height: 52vh; border-radius: var(--radius); background: var(--video-bg); }
 .qr-overlay .muted { color: rgba(255, 255, 255, 0.7); }
 
 /* FT-28: warning confirm modal, red/blue buttons and picker eye button */
@@ -165,7 +167,7 @@ a { color: var(--color-primary); }
 .recipe-photo { margin-bottom: 12px; }
 .recipe-photo-full { display: block; max-width: 320px; width: 100%; height: auto; border-radius: var(--radius); margin-bottom: 8px; }
 .recipe-photo-actions { display: flex; gap: 8px; }
-.recipe-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; align-self: center; flex-shrink: 0; }
+.recipe-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius); align-self: center; flex-shrink: 0; }
 
 /* FT-74: import screen — instruction and scenario blocks (text vs QR) */
 .import-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
