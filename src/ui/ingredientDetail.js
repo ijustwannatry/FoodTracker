@@ -1,6 +1,7 @@
 // Ingredient detail card (route #/ingredient/{id}): view kcal + nutrients, inline edit via the shared form from FT-11.
 
 import { el, render } from "./dom.js";
+import { catalogEntryHash } from "./router.js";
 import { countIngredientUsage, deleteIngredient, getIngredient, updateIngredient } from "../data/ingredientRepo.js";
 import { createIngredientForm } from "./ingredientCatalog.js";
 import { serializeCatalogShare } from "../share/shareFormat.js";
@@ -59,8 +60,10 @@ function viewMode(ing) {
       { label: "Отмена" },
     ]);
   });
-  const backBtn = el("button", "btn-secondary", "Назад к справочнику");
-  backBtn.addEventListener("click", () => navigate("#/ingredients"));
+  // FT-100: the back button returns to the entry point (§2 navigation rule),
+  // not always to the catalog: the entry point is the main screen or the recipe.
+  const backBtn = el("button", "btn-secondary", "Назад");
+  backBtn.addEventListener("click", () => navigate(catalogEntryHash()));
   return [
     el("h1", "", ing.name),
     el("p", "muted", `${ing.unitMode === "perPiece" ? "Штучный ингредиент" : "На 100 г/мл"} · ${kcalText(ing)}`),
@@ -82,8 +85,9 @@ function editMode(ing) {
 export function renderIngredientDetail(id, editing = false) {
   const ing = getIngredient(id);
   if (!ing) {
-    const backBtn = el("button", "btn-secondary", "Назад к справочнику");
-    backBtn.addEventListener("click", () => navigate("#/ingredients"));
+    // FT-100: same entry-point rule as the view mode back button.
+    const backBtn = el("button", "btn-secondary", "Назад");
+    backBtn.addEventListener("click", () => navigate(catalogEntryHash()));
     return [el("h1", "", "Ингредиент не найден"), el("p", "muted", "Проверьте адрес в строке."), el("div", "screen-actions", backBtn)];
   }
   return editing ? editMode(ing) : viewMode(ing);
