@@ -63,6 +63,12 @@ a { color: var(--color-primary); }
 @media (max-width: 480px) {
   .screen-actions-main > button { flex: 1 1 calc(50% - 4px); }
 }
+/* FT-103: mobile bottom bar — the main-screen actions stay reachable while the
+   recipe list scrolls; #app bottom padding compensates for the fixed bar */
+@media (max-width: 480px) {
+  .screen-actions-main { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin: 0; background: var(--surface); border-top: 1px solid var(--border-soft); padding: 8px calc(16px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); }
+  #app { padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px)); }
+}
 .recipe-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: var(--surface); color: inherit; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; }
 .recipe-row-info { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 /* FT-77: row names align left (button default centers text) */

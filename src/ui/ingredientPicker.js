@@ -82,7 +82,9 @@ export function createIngredientPicker(api) {
 
   searchInput.addEventListener("input", refresh);
 
-  const addToggle = el("button", "", "+ Добавить новый");
+  // FT-103: the recipe form's single primary action is «Сохранить»; the picker
+  // toggle stays secondary (FT-71 hierarchy rule: one filled button per screen).
+  const addToggle = el("button", "btn-secondary", "+ Добавить новый");
   const addWrap = el("div", "picker-add");
   addWrap.style.display = "none";
   let formBuilt = false; // inline form is rebuilt fresh on every open (FT-39)
