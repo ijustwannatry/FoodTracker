@@ -16,6 +16,8 @@ function importNutrients(n) {
   return Object.keys(out).length ? out : null;
 }
 const lookup = (m, id) => (m instanceof Map ? m.get(id) : m[id]);
+// FT-106: known unit codes come from the domain layer, not a hardcoded list.
+const KNOWN_UNITS = new Set([...allowedUnitsFor('perPiece'), ...allowedUnitsFor('per100g')]);
 
 // Item tuples for the v1 share format; items with missing ingredients are skipped.
 function itemTuples(items, ingredientsById) {
@@ -82,7 +84,7 @@ export function mapRecipeImport(payload, ingredients) {
     if (!Array.isArray(t) || t.length < 4 || typeof t[0] !== 'string' || !t[0].trim()) { errors.push('Позиция с неверным форматом пропущена'); continue; }
     const name = t[0].trim();
     if (!okNum(t[1])) { errors.push(`«${name}»: количество не указано или неверно`); continue; }
-    if (t[2] !== 'g' && t[2] !== 'ml' && t[2] !== 'pc') { errors.push(`«${name}»: неизвестная единица «${String(t[2])}»`); continue; }
+    if (!KNOWN_UNITS.has(t[2])) { errors.push(`«${name}»: неизвестная единица «${String(t[2])}»`); continue; }
     if (t[3] != null && !okNum(t[3])) { errors.push(`«${name}»: неверное значение ккал`); continue; }
     if (seen.has(name)) { warnings.push(`«${name}»: дубликат — позиция пропущена`); continue; }
     seen.add(name);

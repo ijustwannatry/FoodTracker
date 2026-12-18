@@ -72,3 +72,18 @@ assert.equal(ebm.warnings.length, 2); assert.ok(ebm.warnings[0].includes('Пус
 assert.throws(() => parseSharePayload('{"v":1,"type":"recipes"}'), /массивом/); // missing recipes field → clear error
 assert.throws(() => parseSharePayload('{"v":1,"type":"recipes","recipes":{"a":1}}'), /массивом/); // not an array → clear error
 
+// FT-106: volume units (tsp/tbsp/cup) survive the export/import round trip
+const oil = { id: 'ing_oil', name: 'Масло растительное', unitMode: 'per100g', kcalPerPiece: null, kcalPer100g: 899, nutrients: null };
+const oilRecipe = { ...recipe, id: 'rec_oil', name: 'Салат', items: [{ ingredientId: egg.id, quantity: 1, unit: 'pc' }, { ingredientId: oil.id, quantity: 1.5, unit: 'tbsp' }] };
+const oilParsed = parseSharePayload(serializeRecipeShare(oilRecipe, new Map([[egg.id, egg], [oil.id, oil]])));
+assert.deepEqual(oilParsed.items[1], ['Масло растительное', 1.5, 'tbsp', 899]); // decimal quantity + volume unit kept; kcal is per 100 g
+const oilMapped = mapRecipeImport(oilParsed, [egg, oil]);
+assert.deepEqual(oilMapped.recipeDraft.items[1], { name: 'Масло растительное', quantity: 1.5, unit: 'tbsp' }); // matched unit survives
+assert.equal(oilMapped.errors.length, 0); assert.equal(oilMapped.warnings.length, 0);
+const flourMapped = mapRecipeImport(parseSharePayload('{"v":1,"type":"recipe","name":"Тесто","items":[["Мука",200,"tsp",334]],"portions":null,"weight":null,"text":""}'), [egg]);
+assert.deepEqual(flourMapped.toCreate, [{ name: 'Мука', unitMode: 'per100g', kcalPerPiece: null, kcalPer100g: 334, nutrients: null }]); // volume unit → per100g auto-create
+const coercedTsp = mapRecipeImport(parseSharePayload('{"v":1,"type":"recipe","name":"X","items":[["Яйцо",2,"tsp",78]],"portions":null,"weight":null,"text":""}'), [egg]);
+assert.equal(coercedTsp.warnings.length, 1); assert.equal(coercedTsp.recipeDraft.items[0].unit, 'pc'); // volume unit on a perPiece ingredient → coerced + warned
+const ozErr = mapRecipeImport(parseSharePayload('{"v":1,"type":"recipe","name":"X","items":[["Соль",5,"oz",null]],"portions":null,"weight":null,"text":""}'), [egg]);
+assert.equal(ozErr.recipeDraft.items.length, 0); assert.equal(ozErr.errors.length, 1); // crafted unit still rejected
+
