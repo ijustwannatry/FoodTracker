@@ -7,6 +7,7 @@ import JSQR from "jsqr";
 const MAX_IMAGE_SIDE = 2048; // cap the decode size for large photos
 const MAX_CAMERA_SIDE = 640; // cap camera-frame decode size to reduce device load
 const SMALL_IMAGE_SIDE = 600; // FT-120: below this side the 2x upscale pass can help a dense QR
+const BINARIZE_THRESHOLD = 96; // FT-123: luminance threshold for the binarize pass
 
 let titleSeq = 0; // unique heading ids for aria-labelledby across repeated opens (FP-15)
 
@@ -197,17 +198,52 @@ export function openCameraScanner(onText) {
   });
 }
 
-/** Draw a source region of `source` at output size, optionally inverted, then run jsQR.
- * FT-120: one image decode pass. @param {CanvasImageSource} source @param {number} sx @param {number} sy
- * @param {number} sw @param {number} sh @param {number} width @param {number} height @param {boolean} invert
+/** FT-123: global luminance threshold binarization. Dark pixels become 0, light pixels 255.
+ * A dense QR screenshot decodes only after this pass. @param {Uint8ClampedArray} data RGBA bytes */
+function binarizePixels(data) {
+  for (let i = 0; i < data.length; i += 4) {
+    const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    const value = lum >= BINARIZE_THRESHOLD ? 255 : 0;
+    data[i] = value;
+    data[i + 1] = value;
+    data[i + 2] = value;
+  }
+}
+
+/** FT-123: true when a dark pixel touches a frame edge. A QR that spans the full
+ * image width gets clipped by the center crop, so the crop pass is then skipped.
+ * @param {CanvasImageSource} source @param {number} width @param {number} height @returns {boolean} */
+function touchesFrameEdges(source, width, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(source, 0, 0, width, height);
+  const data = ctx.getImageData(0, 0, width, height).data;
+  for (let i = 0; i < data.length; i += 4) {
+    const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    if (lum >= BINARIZE_THRESHOLD) continue;
+    const px = (i / 4) % width;
+    const py = Math.floor(i / 4 / width);
+    if (px === 0 || py === 0 || px === width - 1 || py === height - 1) return true;
+  }
+  return false;
+}
+
+/** Draw a source region of `source` at output size, optionally inverted and/or binarized, then run jsQR.
+ * FT-120: one image decode pass. FT-123: adds the binarize flag.
+ * @param {CanvasImageSource} source @param {number} sx @param {number} sy
+ * @param {number} sw @param {number} sh @param {number} width @param {number} height
+ * @param {boolean} invert @param {boolean} binarize
  * @returns {string|null} */
-function decodeRegion(source, sx, sy, sw, sh, width, height, invert) {
+function decodeRegion(source, sx, sy, sw, sh, width, height, invert, binarize) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   ctx.drawImage(source, sx, sy, sw, sh, 0, 0, width, height);
   const frame = ctx.getImageData(0, 0, width, height);
+  if (binarize) binarizePixels(frame.data);
   if (invert) {
     const data = frame.data;
     for (let i = 0; i < data.length; i += 4) {
@@ -221,29 +257,35 @@ function decodeRegion(source, sx, sy, sw, sh, width, height, invert) {
   return found ? found.data : null;
 }
 
-/** Decode an uploaded image with several passes; stop at the first success. FT-120:
- * passes — (1) full frame, (2) inverted pixels, (3) 2x upscale for small images,
- * (4) center crop (middle ~75%). At most four passes; the work stays synchronous.
+/** Decode an uploaded image with several passes; stop at the first success.
+ * Passes: (1) full frame, (2) inverted pixels, (3) binarized full frame (FT-123),
+ * (4) 2x upscale for small images (FT-120), (5) center crop (middle ~75%).
+ * FT-123: the center crop is skipped when dark pixels touch the frame edges —
+ * a QR that spans the full image width gets clipped by the crop. The work stays
+ * synchronous.
  * @param {HTMLImageElement} image
  * @returns {string|null} the decoded text or null when every pass fails */
 function decodeImagePasses(image) {
   const w = image.naturalWidth;
   const h = image.naturalHeight;
   const [fw, fh] = scaledSize(w, h, MAX_IMAGE_SIDE); // full-frame output size
-  const full = { sx: 0, sy: 0, sw: w, sh: h, invert: false };
+  const full = { sx: 0, sy: 0, sw: w, sh: h, invert: false, binarize: false };
   const passes = [
     { ...full, width: fw, height: fh },
     { ...full, width: fw, height: fh, invert: true },
+    { ...full, width: fw, height: fh, binarize: true },
   ];
   if (Math.max(w, h) < SMALL_IMAGE_SIDE) {
     const [uw, uh] = scaledSize(w * 2, h * 2, MAX_IMAGE_SIDE);
     passes.push({ ...full, width: uw, height: uh });
   }
-  const cw = Math.max(1, Math.round(w * 0.75));
-  const ch = Math.max(1, Math.round(h * 0.75));
-  passes.push({ sx: Math.round((w - cw) / 2), sy: Math.round((h - ch) / 2), sw: cw, sh: ch, width: fw, height: fh, invert: false });
+  if (!touchesFrameEdges(image, fw, fh)) {
+    const cw = Math.max(1, Math.round(w * 0.75));
+    const ch = Math.max(1, Math.round(h * 0.75));
+    passes.push({ sx: Math.round((w - cw) / 2), sy: Math.round((h - ch) / 2), sw: cw, sh: ch, width: fw, height: fh, invert: false, binarize: false });
+  }
   for (const pass of passes) {
-    const text = decodeRegion(image, pass.sx, pass.sy, pass.sw, pass.sh, pass.width, pass.height, pass.invert);
+    const text = decodeRegion(image, pass.sx, pass.sy, pass.sw, pass.sh, pass.width, pass.height, pass.invert, pass.binarize);
     if (text) return text;
   }
   return null;
