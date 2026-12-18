@@ -226,7 +226,8 @@ function listView() {
   backBtn.addEventListener("click", () => navigate(catalogEntryHash()));
   const exportBtn = el("button", "btn-secondary", "Экспорт справочника");
   exportBtn.addEventListener("click", () => openShareModal("Экспорт справочника", serializeCatalogShare(ingredients)));
-  const head = [el("h1", "", "Справочник ингредиентов"), el("div", "screen-actions", exportBtn, backBtn)];
+  // FT-112: .screen-actions-main makes the bar a fixed bottom bar on phones (FT-103 pattern).
+  const head = [el("h1", "", "Справочник ингредиентов"), el("div", "screen-actions screen-actions-main", exportBtn, backBtn)];
   // FT-75: the empty catalog uses the same .empty-state block as the recipe list.
   if (ingredients.length === 0) return [...head, addToggle, addWrap, el("div", "empty-state", el("p", "muted", "Справочник пуст — добавьте первый ингредиент."))];
 
