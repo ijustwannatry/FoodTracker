@@ -11,6 +11,13 @@ const BINARIZE_THRESHOLD = 96; // FT-123: luminance threshold for the binarize p
 
 let titleSeq = 0; // unique heading ids for aria-labelledby across repeated opens (FP-15)
 
+// FT-125: per-platform guidance for the denied-camera message. In-app browser
+// UA markers win over OS detection; other platforms keep the generic text.
+const IN_APP_UA = /Telegram|WhatsApp|Instagram|FB_IAB|FBAV|VK|WebView/i;
+const CAMERA_GUIDANCE_IN_APP = "Этот браузер не даёт доступ к камере. Откройте сайт в системном браузере — Chrome или Safari.";
+const CAMERA_GUIDANCE_ANDROID = "Откройте сайт в обычном Chrome и разрешите камеру (меню адреса → Разрешения сайта → Камера). Затем откройте приложение с домашнего экрана и нажмите «Повторить».";
+const CAMERA_GUIDANCE_IOS = "Настройки iPhone → Safari → Камера → Разрешить. Приложение на домашнем экране не наследует это разрешение — открывайте сайт в Safari.";
+
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /** Cycle Tab/Shift+Tab inside the overlay (FP-15; same pattern as shareModal). @param {HTMLElement} overlay @param {KeyboardEvent} event */
@@ -61,12 +68,26 @@ function scaledSize(width, height, maxSide) {
   return [Math.round(width * scale), Math.round(height * scale)];
 }
 
+/** FT-125: pick the guidance text for the current platform from the user agent.
+ * Returns "" for unknown platforms; the caller keeps the generic message. @returns {string} */
+function platformGuidance() {
+  const ua = navigator.userAgent || "";
+  if (IN_APP_UA.test(ua)) return CAMERA_GUIDANCE_IN_APP;
+  if (/Android/i.test(ua)) return CAMERA_GUIDANCE_ANDROID;
+  if (/iPhone|iPad|iPod/i.test(ua)) return CAMERA_GUIDANCE_IOS;
+  return "";
+}
+
 /** FT-119: map a getUserMedia failure name to a specific Russian message. @param {{name?: string}|null|undefined} error @returns {string} */
 function cameraErrorMessage(error) {
   switch (error && error.name) {
     case "NotAllowedError":
-    case "SecurityError":
-      return "Доступ к камере запрещён. Разрешите доступ к камере для сайта (в настройках браузера) и нажмите «Повторить».";
+    case "SecurityError": {
+      const guidance = platformGuidance();
+      return guidance
+        ? "Доступ к камере запрещён. " + guidance
+        : "Доступ к камере запрещён. Разрешите доступ к камере для сайта (в настройках браузера) и нажмите «Повторить».";
+    }
     case "NotFoundError":
       return "Камера не найдена.";
     case "NotReadableError":
