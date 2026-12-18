@@ -9,7 +9,7 @@ import { isValidQuantity } from "../domain/validation.js";
 import { UNITS } from "../domain/units.js";
 
 const STORAGE_KEY = "recipes";
-const ALLOWED_UNITS = Object.values(UNITS); // ["g", "ml", "pc"]
+const ALLOWED_UNITS = Object.values(UNITS); // every code in units.js (FT-104 adds tsp/tbsp/cup)
 
 /**
  * @typedef {Object} RecipeItem

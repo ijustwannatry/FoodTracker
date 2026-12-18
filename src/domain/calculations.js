@@ -1,5 +1,5 @@
 // Pure kcal calculations for recipe items and totals. No DOM, no storage.
-import { UNITS } from "./units.js";
+import { UNITS, VOLUME_ML } from "./units.js";
 import { isValidKcal, isValidNutrient, isValidQuantity } from "./validation.js";
 
 /** Round up a finite number; null when x is not finite. */
@@ -15,10 +15,19 @@ function resolveIngredient(ingredientsById, id) {
   return ingredientsById[id];
 }
 
+// FT-104: mass in grams for the per-100g path. g/ml pass through; tsp/tbsp/cup
+// convert to ml via the fixed constants; an unknown unit returns null (item gives 0).
+function massFor(unit, qty) {
+  if (unit === UNITS.G || unit === UNITS.ML) return qty;
+  const mlPerUnit = VOLUME_ML[unit];
+  return typeof mlPerUnit === "number" ? qty * mlPerUnit : null;
+}
+
 /**
  * kcal contributed by one recipe item.
- * unit pc → quantity × kcalPerPiece; g/ml → quantity / 100 × kcalPer100g.
- * Missing ingredient or invalid data → 0, never throws.
+ * unit pc → quantity × kcalPerPiece; g/ml → quantity / 100 × kcalPer100g;
+ * tsp/tbsp/cup convert to ml first, then use the per-100g path (FT-104).
+ * Missing ingredient, unknown unit, or invalid data → 0, never throws.
  */
 export function itemKcal(item, ingredient) {
   if (!item || !ingredient) return 0;
@@ -30,11 +39,10 @@ export function itemKcal(item, ingredient) {
     const kcal = ingredient.kcalPerPiece;
     return isValidKcal(kcal) ? qty * kcal : 0;
   }
-  if (item.unit === UNITS.G || item.unit === UNITS.ML) {
-    const kcal = ingredient.kcalPer100g;
-    return isValidKcal(kcal) ? (qty / 100) * kcal : 0;
-  }
-  return 0;
+  const grams = massFor(item.unit, qty);
+  if (grams === null) return 0;
+  const kcalPer100 = ingredient.kcalPer100g;
+  return isValidKcal(kcalPer100) ? (grams / 100) * kcalPer100 : 0;
 }
 
 /**
@@ -89,7 +97,7 @@ function safeValue(v) {
   return isValidNutrient(v) && typeof v === "number" ? v : 0;
 }
 
-/** Nutrients of one item (raw): pc × per-piece values; g/ml ÷100 × per-100g values; absent → 0. */
+/** Nutrients of one item (raw): pc × per-piece values; g/ml ÷100 × per-100g values; tsp/tbsp/cup convert to ml first (FT-104); unknown unit or absent data → 0. */
 export function itemNutrients(item, ingredient) {
   if (!item || !ingredient) return zeroNutrients();
 
@@ -99,10 +107,10 @@ export function itemNutrients(item, ingredient) {
   let factor;
   if (item.unit === UNITS.PC) {
     factor = qty;
-  } else if (item.unit === UNITS.G || item.unit === UNITS.ML) {
-    factor = qty / 100;
   } else {
-    return zeroNutrients();
+    const grams = massFor(item.unit, qty);
+    if (grams === null) return zeroNutrients();
+    factor = grams / 100;
   }
 
   const out = {};

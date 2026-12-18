@@ -17,7 +17,7 @@ import { validateSeed, seedIfEmpty } from "../src/data/seed.js";
 
 // --- allowedUnitsFor (units.js) ---
 assert.deepEqual(allowedUnitsFor("perPiece"), ["pc"]);
-assert.deepEqual(allowedUnitsFor("per100g"), ["g", "ml"]);
+assert.deepEqual(allowedUnitsFor("per100g"), ["g", "ml", "tsp", "tbsp", "cup"]);
 assert.deepEqual(allowedUnitsFor("unknown"), []);
 assert.deepEqual(allowedUnitsFor(undefined), []);
 

@@ -29,6 +29,23 @@ assert.equal(itemKcal({ quantity: 200, unit: "g" }, flour), 700);
 const milk = { id: "ing_milk", name: "Молоко", unitMode: "per100g", kcalPerPiece: null, kcalPer100g: 52, nutrients: { protein: 2.9, fat: 3.3, carbs: 4.7 } };
 assert.equal(itemKcal({ quantity: 50, unit: "ml" }, milk), 26);
 
+// --- FT-104: volume units convert through the fixed constants (tsp=5, tbsp=15, cup=200 ml) ---
+const oil = { id: "ing_oil", name: "Масло", unitMode: "per100g", kcalPerPiece: null, kcalPer100g: 900, nutrients: { protein: 0, fat: 100, carbs: 0 } };
+assert.equal(itemKcal({ quantity: 1, unit: "tsp" }, oil), 45); // 5 ml → 0.05 × 900
+assert.equal(itemKcal({ quantity: 1, unit: "tbsp" }, oil), 135); // 1 tbsp = 15 ml = 3 tsp
+assert.equal(itemKcal({ quantity: 1, unit: "cup" }, oil), 1800); // 1 cup = 200 ml = 40 tsp
+assert.equal(itemKcal({ quantity: 3, unit: "tsp" }, oil), itemKcal({ quantity: 1, unit: "tbsp" }, oil)); // 3 tsp = 1 tbsp
+assert.equal(itemKcal({ quantity: 40, unit: "tsp" }, oil), itemKcal({ quantity: 1, unit: "cup" }, oil)); // 40 tsp = 1 cup
+// nutrients use the same path: 2 tbsp = 30 ml → 0.3 × per-100g
+assert.deepEqual(itemNutrients({ quantity: 2, unit: "tbsp" }, oil), { protein: 0, fat: 30, carbs: 0 });
+// unknown unit → 0, never throws
+assert.equal(itemKcal({ quantity: 100, unit: "oz" }, oil), 0);
+assert.deepEqual(itemNutrients({ quantity: 100, unit: "oz" }, oil), { protein: 0, fat: 0, carbs: 0 });
+// crafted unit values → 0, never throws (prototype keys must not resolve)
+assert.equal(itemKcal({ quantity: 100, unit: "toString" }, oil), 0);
+assert.equal(itemKcal({ quantity: 100, unit: "__proto__" }, oil), 0);
+assert.equal(itemKcal({ quantity: 100, unit: null }, oil), 0);
+
 // --- zero kcal (water) ---
 const water = { id: "ing_water", name: "Вода", unitMode: "per100g", kcalPerPiece: null, kcalPer100g: 0, nutrients: null };
 assert.equal(itemKcal({ quantity: 500, unit: "ml" }, water), 0);
