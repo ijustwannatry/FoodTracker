@@ -1,14 +1,13 @@
-// Recipe form (FT-14 + FT-15): item table, validation, saving and edit mode.
+// Recipe form (FT-14 + FT-15): composition as text, validation, saving and edit mode.
+// FT-109: inline item rows are gone; the composition editor screen edits the items.
 
 import { el, clear } from "./dom.js";
-import { allowedUnitsFor } from "../domain/units.js";
 import { isValidQuantity } from "../domain/validation.js";
-import { getIngredient, listIngredients } from "../data/ingredientRepo.js";
+import { listIngredients } from "../data/ingredientRepo.js";
 import { getRecipe, addRecipe, updateRecipe } from "../data/recipeRepo.js";
 import { generatePhotoId, processPhotoFile } from "../data/photo.js";
 import { deletePhoto, getPhoto, putPhoto } from "../data/photoStore.js";
 import { ceilUp, kcalPer100g, kcalPerServing, nutrientsPer100g, nutrientsPerServing, recipeTotalKcal, recipeTotalNutrients, roundToTenth } from "../domain/calculations.js";
-import { createIngredientPicker } from "./ingredientPicker.js";
 import { setRecipeDraftSaver, clearRecipeDraftSaver } from "./router.js";
 
 /** Display labels for unit codes (UI only; domain uses g/ml/pc/tsp/tbsp/cup).
@@ -30,79 +29,6 @@ const PREVIEW_NUTRIENT_LABELS = [
 /** Nutrient fragment to one decimal: «Белки 12.4 г · Жиры 9.8 г · Углеводы 2.1 г». @param {object} nut */
 function nutrientText(nut) {
   return PREVIEW_NUTRIENT_LABELS.map(([key, label]) => `${label} ${roundToTenth(nut[key]) ?? 0} г`).join(" · ");
-}
-
-/** Option element carrying the unit code as its value. @param {string} unit */
-function unitOption(unit) {
-  const opt = document.createElement("option");
-  opt.value = unit;
-  opt.textContent = unitLabel(unit);
-  return opt;
-}
-
-/** Unit select limited to the units allowed by the ingredient's mode. @param {object} ing */
-function createUnitSelect(ing) {
-  const select = el("select", "item-unit");
-  for (const unit of allowedUnitsFor(ing.unitMode)) select.append(unitOption(unit));
-  return select;
-}
-
-/** One recipe item row: name, quantity input, restricted unit select, delete button.
- * @param {object} ing ingredient the row is built from
- * @param {(row: HTMLElement) => void} onRemove called after the row is removed
- * @param {{quantity?: number, unit?: string}|null} [preset] stored values to pre-fill (edit mode)
- */
-function createItemRow(ing, onRemove, preset = null) {
-  const qty = el("input", "item-qty");
-  qty.type = "number";
-  qty.min = "0";
-  qty.step = "any";
-  qty.inputMode = "decimal"; // FT-105: mobile keyboard offers a decimal point
-  // FT-61: an empty or invalid quantity is visually distinct from a valid one.
-  const syncQtyHighlight = () => {
-    const raw = qty.value.trim();
-    qty.classList.toggle("qty-invalid", raw === "" || !isValidQuantity(Number(raw)));
-  };
-  qty.addEventListener("input", syncQtyHighlight);
-
-  const unitSelect = createUnitSelect(ing);
-  const removeBtn = el("button", "item-remove", "Удалить");
-  const row = el(
-    "div",
-    "item-row",
-    el("span", "item-name recipe-name", ing.name),
-    qty,
-    unitSelect,
-    removeBtn,
-  );
-  row.dataset.ingredientId = ing.id;
-
-  if (preset) {
-    if (Number.isFinite(preset.quantity)) qty.value = String(preset.quantity);
-    // FP-13: check options by value loop, not a CSS selector — a crafted unit must not throw.
-    if (preset.unit) {
-      const hasOption = [...unitSelect.options].some((opt) => opt.value === preset.unit);
-      if (!hasOption) unitSelect.append(unitOption(preset.unit));
-      unitSelect.value = preset.unit;
-    }
-  }
-  syncQtyHighlight(); // initial state — edit-mode presets may carry a valid quantity
-
-  removeBtn.addEventListener("click", () => {
-    row.remove();
-    onRemove(row);
-  });
-  return row;
-}
-
-/** Row placeholder for an item whose ingredient is missing from the catalog. */
-function unknownItemRow() {
-  return el(
-    "div",
-    "item-row",
-    el("span", "item-name recipe-name", "Неизвестный ингредиент"),
-    el("span", "muted", "(не редактируется)"),
-  );
 }
 
 /** Navigate to a hash route. @param {string} hash e.g. "#/recipes" */
@@ -146,22 +72,21 @@ function catalogById() {
   return new Map(listIngredients().map((ing) => [ing.id, ing]));
 }
 
-/** Read item rows into recipe items, reporting the first invalid quantity as an error string.
- * Rows without a known ingredient are skipped (missing reference → never crash).
+/** Validate composition items for saving: unknown ingredients are skipped, the first
+ * invalid quantity becomes an error string (FT-109: items come from the draft state).
+ * @param {Array<{ingredientId?: string, quantity?: number|null, unit?: string}>} sourceItems
  * @returns {{items: Array<{ingredientId: string, quantity: number, unit: string}>, error?: string}} */
-function collectItems(itemsTable) {
+function collectItems(sourceItems) {
   const items = [];
   const byId = catalogById(); // FT-62: one catalog read per loop instead of one per row
-  for (const row of itemsTable.querySelectorAll(".item-row")) {
-    const ingId = row.dataset.ingredientId;
-    if (!ingId || !byId.get(ingId)) continue;
-    const raw = row.querySelector(".item-qty").value.trim();
-    const quantity = Number(raw);
-    if (raw === "" || !isValidQuantity(quantity)) {
-      const name = row.querySelector(".item-name")?.textContent ?? "";
-      return { items, error: `Некорректное количество в позиции «${name}»` };
+  for (const item of sourceItems) {
+    if (!item) continue;
+    const ing = byId.get(item.ingredientId);
+    if (!ing) continue; // missing reference → skipped, never crash
+    if (!isValidQuantity(item.quantity)) {
+      return { items, error: `Некорректное количество в позиции «${ing.name}»` };
     }
-    items.push({ ingredientId: ingId, quantity, unit: row.querySelector(".item-unit").value });
+    items.push({ ingredientId: item.ingredientId, quantity: item.quantity, unit: item.unit });
   }
   return { items };
 }
@@ -179,7 +104,7 @@ function readOptionalNumber(input, label) {
 
 /**
  * Render the recipe form screen. Create mode when recipeId is absent; edit mode
- * pre-fills name, item rows and process text from an existing recipe (FT-15).
+ * pre-fills name, composition and process text from an existing recipe (FT-15).
  * @param {string|null} [recipeId] id of a recipe to edit; absent = new recipe
  * @returns {Array<HTMLElement>} nodes for the router to render
  */
@@ -276,9 +201,28 @@ export function renderRecipeForm(recipeId) {
 
   renderPhotoRow();
 
-  const emptyHint = el("p", "muted item-empty", "Позиций пока нет — выберите ингредиент ниже.");
-  const itemsTable = el("div", "items-table");
-  if (!existing || existing.items.length === 0) itemsTable.append(emptyHint);
+  // FT-109: the composition is edited on the composition editor screen; the form
+  // shows it as text. FT-38: a stored draft overrides the saved recipe's items.
+  const sourceItems = draft ? draft.items : (existing ? existing.items : []);
+  const compositionBlock = el("div", "items-table");
+
+  /** Render the composition-as-text block: one line per item (name, quantity, unit). */
+  function renderComposition() {
+    clear(compositionBlock);
+    if (sourceItems.length === 0) {
+      compositionBlock.append(el("p", "muted item-empty", "Состав не задан"));
+      return;
+    }
+    const byId = catalogById(); // FT-62: one catalog read per render
+    for (const item of sourceItems) {
+      if (!item) continue;
+      const ing = byId.get(item.ingredientId);
+      const name = ing ? ing.name : "Неизвестный ингредиент";
+      const qtyText = item.quantity != null ? ` — ${item.quantity} ${unitLabel(item.unit)}` : "";
+      compositionBlock.append(el("div", "item-row", el("span", "item-name recipe-name", name), el("span", "muted", qtyText)));
+    }
+  }
+  renderComposition();
 
   // FT-43: live kcal + nutrient preview, recalculated on every item or quantity change.
   const previewBlock = el("div", "recipe-preview");
@@ -295,12 +239,11 @@ export function renderRecipeForm(recipeId) {
   function updatePreview() {
     const items = [];
     const byId = catalogById(); // FT-62: one catalog read per preview instead of one per row
-    for (const row of itemsTable.querySelectorAll(".item-row")) {
-      const ingId = row.dataset.ingredientId;
-      if (!ingId) continue;
-      const ing = byId.get(ingId);
-      if (!ing) continue; // unknown rows contribute nothing and never crash
-      items.push({ ingredientId: ingId, quantity: Number(row.querySelector(".item-qty").value), unit: row.querySelector(".item-unit").value });
+    for (const item of sourceItems) {
+      if (!item) continue;
+      const ing = byId.get(item.ingredientId);
+      if (!ing) continue; // unknown items contribute nothing and never crash
+      items.push({ ingredientId: item.ingredientId, quantity: item.quantity ?? 0, unit: item.unit });
     }
     const total = recipeTotalKcal({ items }, byId);
     const nutTotal = recipeTotalNutrients({ items }, byId);
@@ -313,57 +256,6 @@ export function renderRecipeForm(recipeId) {
     const per100 = kcalPer100g(total, weight);
     if (per100 !== null) previewBlock.append(el("p", "recipe-metric", `На 100 г: ${per100} ккал · ${nutrientText(nutrientsPer100g(nutTotal, weight))}`));
   }
-
-  itemsTable.addEventListener("input", updatePreview);
-  itemsTable.addEventListener("change", updatePreview);
-
-  function addItem(ingId, preset = null) {
-    const ing = getIngredient(ingId);
-    if (ing && itemsTable.querySelector(`.item-row[data-ingredient-id="${ingId}"]`)) return; // one row per ingredient
-    emptyHint.remove();
-    if (ing) {
-      itemsTable.append(createItemRow(ing, () => {
-        if (!itemsTable.querySelector(".item-row")) itemsTable.append(emptyHint);
-        updatePreview(); // FT-43: row removed — recalculate the preview
-        const search = itemsTable.closest(".recipe-form")?.querySelector(".picker-search");
-        if (search) search.dispatchEvent(new Event("input")); // re-sync picker toggles
-      }, preset));
-    } else {
-      itemsTable.append(unknownItemRow());
-    }
-  }
-
-  /** Ingredient ids present in the items table, for picker highlighting. @returns {Array<string>} */
-  function selectedIds() {
-    return [...itemsTable.querySelectorAll(".item-row")].map((row) => row.dataset.ingredientId).filter(Boolean);
-  }
-
-  /** Remove an item row via "−"; only while its quantity input is empty (FT-27). @returns {boolean} */
-  function removeItem(ingId) {
-    const row = [...itemsTable.querySelectorAll(".item-row")].find((r) => r.dataset.ingredientId === ingId);
-    if (!row || row.querySelector(".item-qty")?.value.trim() !== "") return false;
-    row.remove();
-    if (!itemsTable.querySelector(".item-row")) itemsTable.append(emptyHint);
-    return true;
-  }
-
-  /** Whether the item row's quantity input is filled in (FT-28). @param {string} ingId */
-  function isQuantityFilled(ingId) {
-    const row = [...itemsTable.querySelectorAll(".item-row")].find((r) => r.dataset.ingredientId === ingId);
-    return Boolean(row && row.querySelector(".item-qty")?.value.trim() !== "");
-  }
-
-  /** Remove an item row unconditionally, after the warning modal confirms (FT-28). @param {string} ingId */
-  function forceRemove(ingId) {
-    const row = [...itemsTable.querySelectorAll(".item-row")].find((r) => r.dataset.ingredientId === ingId);
-    if (!row) return;
-    row.remove();
-    if (!itemsTable.querySelector(".item-row")) itemsTable.append(emptyHint);
-  }
-
-  // FT-38: a stored draft overrides the saved recipe's items when present.
-  const sourceItems = draft ? draft.items : (existing ? existing.items : []);
-  for (const item of sourceItems) addItem(item.ingredientId, { quantity: item.quantity ?? null, unit: item.unit });
 
   const processText = el("textarea", "process-text");
   processText.rows = 6; // FT-30: process field twice as tall by default
@@ -406,7 +298,7 @@ export function renderRecipeForm(recipeId) {
     if (saving) return;
     const name = nameInput.value.trim();
     if (!name) return showError("Название рецепта не может быть пустым.");
-    const { items, error } = collectItems(itemsTable);
+    const { items, error } = collectItems(sourceItems);
     if (error) return showError(error);
     const portions = readOptionalNumber(portionsInput, "Порции");
     if (portions.error) return showError(portions.error);
@@ -448,22 +340,16 @@ export function renderRecipeForm(recipeId) {
   const cancelBtn = el("button", "btn-secondary", "Отмена");
   cancelBtn.addEventListener("click", () => navigate("#/recipes"));
   // FT-108: opens the composition editor screen (route #/composition).
-  const compositionBtn = el("button", "btn-secondary", "Изменить состав");
+  // FT-109: list pictogram (unicode glyph, no new dependencies).
+  const compositionBtn = el("button", "btn-secondary", "☰ Изменить состав");
   compositionBtn.addEventListener("click", () => navigate("#/composition"));
   const compositionBtnRow = el("div", "form-actions", compositionBtn);
 
   /** Serialize the current form state into the sessionStorage draft (FT-38). */
   function writeDraft() {
-    const items = [];
-    const byId = catalogById(); // FT-62: one catalog read per loop instead of one per row
-    for (const row of itemsTable.querySelectorAll(".item-row")) {
-      const ingId = row.dataset.ingredientId;
-      if (!ingId || !byId.get(ingId)) continue; // rows without a known ingredient can't be restored
-      items.push({ ingredientId: ingId, quantity: draftNumber(row.querySelector(".item-qty")), unit: row.querySelector(".item-unit").value });
-    }
     sessionStorage.setItem(draftKey(recipeId), JSON.stringify({
       name: nameInput.value.trim(),
-      items,
+      items: sourceItems, // FT-109: the composition is edited on the editor screen; keep it as-is
       portions: draftNumber(portionsInput),
       cookedWeightG: draftNumber(weightInput),
       processText: processText.value,
@@ -481,18 +367,10 @@ export function renderRecipeForm(recipeId) {
       "recipe-form",
       el("label", "form-field", "Название", nameInput),
       el("div", "form-field recipe-photo-row", el("span", "", "Фото"), fileInput, photoContent),
-      itemsTable,
+      compositionBlock,
       // FT-108: the composition editor opens from here; the unit info plate moved to it.
       compositionBtnRow,
       previewBlock,
-      // FT-43: every picker mutation recalculates the live preview.
-      createIngredientPicker({
-        onPick: (ingId) => { addItem(ingId); updatePreview(); },
-        getSelectedIds: selectedIds,
-        onRemove: (ingId) => { const removed = removeItem(ingId); if (removed) updatePreview(); return removed; },
-        isQuantityFilled,
-        forceRemove: (ingId) => { forceRemove(ingId); updatePreview(); },
-      }),
       el("label", "form-field", "Порции", portionsInput),
       el("label", "form-field", "Готовое блюдо, г", weightInput),
       el("label", "form-field", "Приготовление", processText),
