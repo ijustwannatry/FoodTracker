@@ -63,6 +63,12 @@ const bbm = mapRecipesImport(badBulk, [egg]); // malformed elements skipped with
 assert.equal(bbm.recipeDrafts.length, 1); assert.deepEqual(bbm.toCreate, []);
 assert.ok(bbm.errors[0].includes('неверным форматом')); assert.ok(bbm.errors[1].includes('без названия')); assert.ok(bbm.errors[2].includes('ккал'));
 
+// FT-101: bulk import skips 0-item recipes and warns explicitly
+const emptyBulk = parseSharePayload('{"v":1,"type":"recipes","recipes":[{"name":"Пусто","items":[],"portions":null,"weight":null,"text":""},{"name":"Битые","items":[["Яйцо","abc","pc",78]],"portions":null,"weight":null,"text":""},{"name":"Ок","items":[["Яйцо",1,"pc",78]],"portions":null,"weight":null,"text":""}]}');
+const ebm = mapRecipesImport(emptyBulk, [egg]);
+assert.equal(ebm.recipeDrafts.length, 1); assert.equal(ebm.recipeDrafts[0].name, 'Ок'); // only the recipe with a valid item stays
+assert.equal(ebm.warnings.length, 2); assert.ok(ebm.warnings[0].includes('Пусто')); assert.ok(ebm.warnings[1].includes('Битые')); // one skip warning per 0-item recipe
+
 assert.throws(() => parseSharePayload('{"v":1,"type":"recipes"}'), /массивом/); // missing recipes field → clear error
 assert.throws(() => parseSharePayload('{"v":1,"type":"recipes","recipes":{"a":1}}'), /массивом/); // not an array → clear error
 

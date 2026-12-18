@@ -101,7 +101,7 @@ export function renderImportScreen() {
       else nodes.push(applyButton("Импортировать справочник", applyCatalog));
     } else {
       // Bulk import (type "recipes"): recipe count + ingredient and error summary.
-      const creatable = preview.recipeDrafts.filter((d) => d.items.length).length;
+      const creatable = preview.recipeDrafts.length; // FT-101: mapRecipesImport already skips 0-item recipes
       nodes.push(el("h2", "", `Импорт рецептов: ${preview.recipeDrafts.length}`));
       nodes.push(...[joinedLine("Будут созданы", preview.toCreate.map(kcalLabel)), joinedLine("Предупреждения", preview.warnings)].filter(Boolean));
       nodes.push(...errorLines(preview.errors));

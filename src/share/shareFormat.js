@@ -102,7 +102,7 @@ export function mapRecipeImport(payload, ingredients) {
   return { recipeDraft: { name: payload.name.trim(), items: draftItems, portions: okNum(payload.portions) ? payload.portions : null, cookedWeightG: okNum(payload.weight) ? payload.weight : null, processText: typeof payload.text === 'string' ? payload.text : '' }, matched: [...matched], toCreate: [...createMap.values()], errors, warnings };
 }
 
-/** Map a parsed bulk-recipes payload onto the catalog → { recipeDrafts, toCreate, errors, warnings }; first occurrence wins for auto-created ingredients. */
+/** Map a parsed bulk-recipes payload onto the catalog → { recipeDrafts, toCreate, errors, warnings }; first occurrence wins for auto-created ingredients; recipes with 0 valid items are skipped with a warning (FT-101). */
 export function mapRecipesImport(payload, ingredients) {
   const drafts = [], createMap = new Map(), errors = [], warnings = [];
   for (const r of payload.recipes ?? []) {
@@ -116,6 +116,8 @@ export function mapRecipesImport(payload, ingredients) {
     for (const e of m.errors) errors.push(e);
     for (const w of m.warnings) warnings.push(w);
     for (const c of m.toCreate) if (!createMap.has(c.name)) createMap.set(c.name, c);
+    // FT-101: a recipe with 0 valid items is skipped and warned explicitly.
+    if (!m.recipeDraft.items.length) { warnings.push(label + 'Рецепт пропущен — нет валидных позиций'); continue; }
     drafts.push(m.recipeDraft);
   }
   return { recipeDrafts: drafts, toCreate: [...createMap.values()], errors, warnings };
