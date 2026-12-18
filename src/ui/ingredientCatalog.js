@@ -94,6 +94,8 @@ export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Со
   errorEl.setAttribute("aria-live", "polite"); // FT-75: form errors are announced by screen readers
   const submitBtn = el("button", "", submitLabel);
   submitBtn.type = "submit";
+  // FT-117: submit and extra buttons share one row (.form-actions), not separate rows.
+  const actions = el("div", "form-actions", submitBtn);
 
   const form = el(
     "form",
@@ -104,7 +106,7 @@ export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Со
     field(kcalCaption, kcalInput),
     ...NUTRIENT_FIELDS.map(([key, label]) => field(`${label}, г`, nutrientInputs[key])),
     errorEl,
-    submitBtn,
+    actions,
   );
 
   /** Validate the fields and build the data object. @returns {{error?: string, data?: object}} */
@@ -155,7 +157,7 @@ export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Со
       if (action.validate === false) action.onClick();
       else run(action.onClick);
     });
-    form.appendChild(btn);
+    actions.appendChild(btn);
   }
 
   return form;

@@ -104,6 +104,11 @@ a { color: var(--color-primary); }
 .ing-form .form-field { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; column-gap: 12px; }
 .ing-form .form-field .form-row { margin-bottom: 0; }
 .form-error { color: var(--color-danger); font-size: 0.9rem; min-height: 1.5em; margin: 8px 0; }
+/* FT-117: action buttons stay in one row on narrow screens — compact size, no wrap */
+@media (max-width: 480px) {
+  .ing-form .form-actions { flex-wrap: nowrap; }
+  .ing-form .form-actions > button { flex: 1 1 0; min-width: 0; padding: 8px 6px; font-size: 0.9rem; }
+}
 
 /* FT-12: ingredient detail card */
 .ing-table { border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; max-width: 360px; margin-bottom: 16px; }
@@ -161,7 +166,7 @@ a { color: var(--color-primary); }
 
 /* FT-28: warning confirm modal, red/blue buttons and picker eye button */
 .confirm-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: var(--overlay); }
-.confirm-modal-content { width: calc(100% - 32px); max-width: 420px; background: var(--surface); border-radius: var(--radius); padding: calc(20px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px)); }
+.confirm-modal-content { width: calc(100% - 32px); max-width: 420px; max-height: calc(100vh - 32px); overflow-y: auto; background: var(--surface); border-radius: var(--radius); padding: calc(20px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px)); }
 .confirm-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .btn-danger { background: var(--color-danger); border-color: var(--color-danger); }
 /* FT-71: secondary action — white background, border, dark text; the screen's
