@@ -231,9 +231,12 @@ export function renderImportScreen() {
   fileInput.addEventListener("change", () => {
     const file = fileInput.files && fileInput.files[0];
     if (!file) return;
-    scanImageFile(file, (text) => {
+    scanImageFile(file, (text, loadFailed) => {
       fileInput.value = ""; // allow re-selecting the same file
-      if (text) feedText(text); else fail("QR-код не найден на изображении.");
+      // FT-120: load failures and decode failures get distinct messages.
+      if (text) feedText(text);
+      else if (loadFailed) fail("Не удалось загрузить изображение. Проверьте файл.");
+      else fail("QR-код не найден. Попробуйте другое изображение или сканируйте камерой.");
     });
   });
 

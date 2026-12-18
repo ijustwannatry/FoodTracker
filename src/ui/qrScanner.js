@@ -6,6 +6,7 @@ import JSQR from "jsqr";
 
 const MAX_IMAGE_SIDE = 2048; // cap the decode size for large photos
 const MAX_CAMERA_SIDE = 640; // cap camera-frame decode size to reduce device load
+const SMALL_IMAGE_SIDE = 600; // FT-120: below this side the 2x upscale pass can help a dense QR
 
 let titleSeq = 0; // unique heading ids for aria-labelledby across repeated opens (FP-15)
 
@@ -196,19 +197,70 @@ export function openCameraScanner(onText) {
   });
 }
 
-/** Decode an uploaded image file via canvas; calls `onResult(text | null)` when done. */
+/** Draw a source region of `source` at output size, optionally inverted, then run jsQR.
+ * FT-120: one image decode pass. @param {CanvasImageSource} source @param {number} sx @param {number} sy
+ * @param {number} sw @param {number} sh @param {number} width @param {number} height @param {boolean} invert
+ * @returns {string|null} */
+function decodeRegion(source, sx, sy, sw, sh, width, height, invert) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, width, height);
+  const frame = ctx.getImageData(0, 0, width, height);
+  if (invert) {
+    const data = frame.data;
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = 255 - data[i];
+      data[i + 1] = 255 - data[i + 1];
+      data[i + 2] = 255 - data[i + 2];
+    }
+  }
+  // FT-120: the manual inversion pass decodes as-is; other passes keep the jsQR default.
+  const found = JSQR(frame.data, width, height, { inversionAttempts: invert ? "dontInvert" : "attemptBoth" });
+  return found ? found.data : null;
+}
+
+/** Decode an uploaded image with several passes; stop at the first success. FT-120:
+ * passes — (1) full frame, (2) inverted pixels, (3) 2x upscale for small images,
+ * (4) center crop (middle ~75%). At most four passes; the work stays synchronous.
+ * @param {HTMLImageElement} image
+ * @returns {string|null} the decoded text or null when every pass fails */
+function decodeImagePasses(image) {
+  const w = image.naturalWidth;
+  const h = image.naturalHeight;
+  const [fw, fh] = scaledSize(w, h, MAX_IMAGE_SIDE); // full-frame output size
+  const full = { sx: 0, sy: 0, sw: w, sh: h, invert: false };
+  const passes = [
+    { ...full, width: fw, height: fh },
+    { ...full, width: fw, height: fh, invert: true },
+  ];
+  if (Math.max(w, h) < SMALL_IMAGE_SIDE) {
+    const [uw, uh] = scaledSize(w * 2, h * 2, MAX_IMAGE_SIDE);
+    passes.push({ ...full, width: uw, height: uh });
+  }
+  const cw = Math.max(1, Math.round(w * 0.75));
+  const ch = Math.max(1, Math.round(h * 0.75));
+  passes.push({ sx: Math.round((w - cw) / 2), sy: Math.round((h - ch) / 2), sw: cw, sh: ch, width: fw, height: fh, invert: false });
+  for (const pass of passes) {
+    const text = decodeRegion(image, pass.sx, pass.sy, pass.sw, pass.sh, pass.width, pass.height, pass.invert);
+    if (text) return text;
+  }
+  return null;
+}
+
+/** Decode an uploaded image file via canvas; calls `onResult(text | null, loadFailed)` when done. */
 export function scanImageFile(file, onResult) {
   const url = URL.createObjectURL(file);
   const image = new Image();
-  /** Revoke the object URL and forward the decode result (null means no QR found or load failed). */
-  function finish(text) {
+  /** Revoke the object URL and forward the result. FT-120: load failures are a separate kind. */
+  function finish(text, loadFailed) {
     URL.revokeObjectURL(url);
-    onResult(text);
+    onResult(text, loadFailed);
   }
   image.onload = () => {
-    const [width, height] = scaledSize(image.naturalWidth, image.naturalHeight, MAX_IMAGE_SIDE);
-    finish(decodeSource(image, width, height));
+    finish(decodeImagePasses(image), false);
   };
-  image.onerror = () => finish(null);
+  image.onerror = () => finish(null, true);
   image.src = url;
 }
