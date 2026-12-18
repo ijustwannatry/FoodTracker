@@ -11,8 +11,9 @@ import { ceilUp, kcalPer100g, kcalPerServing, nutrientsPer100g, nutrientsPerServ
 import { createIngredientPicker } from "./ingredientPicker.js";
 import { setRecipeDraftSaver, clearRecipeDraftSaver } from "./router.js";
 
-/** Display labels for unit codes (UI only; domain uses g/ml/pc/tsp/tbsp/cup). */
-const UNIT_LABELS = Object.freeze({ pc: "шт", g: "г", ml: "мл", tsp: "ч.л.", tbsp: "ст.л.", cup: "стакан" });
+/** Display labels for unit codes (UI only; domain uses g/ml/pc/tsp/tbsp/cup).
+ * FT-108: exported for the composition editor screen. */
+export const UNIT_LABELS = Object.freeze({ pc: "шт", g: "г", ml: "мл", tsp: "ч.л.", tbsp: "ст.л.", cup: "стакан" });
 
 /** Label for a unit code. @param {string} unit */
 function unitLabel(unit) {
@@ -110,14 +111,16 @@ function navigate(hash) {
 }
 
 /** sessionStorage key for a form draft: shared for new recipes, per-recipe when editing (FT-38).
+ * FT-108: exported for the composition editor screen, which writes the same draft.
  * @param {string|null} [recipeId] id of the recipe being edited; absent = new recipe */
-function draftKey(recipeId) {
+export function draftKey(recipeId) {
   return recipeId ? `ft:recipe-form-draft:${recipeId}` : "ft:recipe-form-draft";
 }
 
 /** Read the stored form draft; null when absent or malformed (never crash on corrupted JSON).
+ * FT-108: exported for the composition editor screen.
  * @param {string|null} [recipeId] id of the recipe being edited; absent = new recipe */
-function loadDraft(recipeId) {
+export function loadDraft(recipeId) {
   try {
     const raw = sessionStorage.getItem(draftKey(recipeId));
     if (!raw) return null;
@@ -444,6 +447,10 @@ export function renderRecipeForm(recipeId) {
   saveBtn.addEventListener("click", save);
   const cancelBtn = el("button", "btn-secondary", "Отмена");
   cancelBtn.addEventListener("click", () => navigate("#/recipes"));
+  // FT-108: opens the composition editor screen (route #/composition).
+  const compositionBtn = el("button", "btn-secondary", "Изменить состав");
+  compositionBtn.addEventListener("click", () => navigate("#/composition"));
+  const compositionBtnRow = el("div", "form-actions", compositionBtn);
 
   /** Serialize the current form state into the sessionStorage draft (FT-38). */
   function writeDraft() {
@@ -475,8 +482,8 @@ export function renderRecipeForm(recipeId) {
       el("label", "form-field", "Название", nameInput),
       el("div", "form-field recipe-photo-row", el("span", "", "Фото"), fileInput, photoContent),
       itemsTable,
-      // FT-105: display-only caption — how the volume units convert.
-      el("p", "muted", "ч.л. = 5 мл · ст.л. = 15 мл · стакан = 200 мл"),
+      // FT-108: the composition editor opens from here; the unit info plate moved to it.
+      compositionBtnRow,
       previewBlock,
       // FT-43: every picker mutation recalculates the live preview.
       createIngredientPicker({

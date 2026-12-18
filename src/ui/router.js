@@ -21,7 +21,9 @@ function idRoute(name, segment) {
 
 // FT-37: entry point for the ingredient screens - last rendered route outside the
 // ingredient family; the catalog "back" button returns there.
-const INGREDIENT_ROUTES = new Set(["ingredients", "ingredientDetail"]);
+// FT-108: the composition editor joins the list - its back button returns to the
+// recipe form too, so its route must not overwrite the entry point.
+const INGREDIENT_ROUTES = new Set(["ingredients", "ingredientDetail", "composition"]);
 let entryPointHash = "#/recipes";
 
 // FT-38: recipe-form routes; their unsaved state is persisted to sessionStorage on leave.
@@ -48,6 +50,7 @@ export function matchRoute(hash) {
   if (path === "/recipes") return { name: "recipes", params: {} };
   if (path === "/ingredients") return { name: "ingredients", params: {} };
   if (path === "/import") return { name: "import", params: {} };
+  if (path === "/composition") return { name: "composition", params: {} };
   if (path === "/recipe/new") return { name: "recipeNew", params: {} };
 
   let m = path.match(/^\/ingredient\/([^/]+)$/);

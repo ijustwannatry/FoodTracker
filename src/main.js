@@ -7,6 +7,7 @@ import { renderRecipeScreen } from "./ui/recipeList.js";
 import { renderIngredientCatalog } from "./ui/ingredientCatalog.js";
 import { renderIngredientDetail } from "./ui/ingredientDetail.js";
 import { renderRecipeForm } from "./ui/recipeForm.js";
+import { renderCompositionEditor } from "./ui/compositionEditor.js";
 import { renderRecipeView } from "./ui/recipeView.js";
 import { renderImportScreen } from "./ui/importScreen.js";
 
@@ -32,6 +33,7 @@ const screens = {
   recipeNew: () => renderRecipeForm(),
   recipeView: (params) => renderRecipeView(params.id),
   recipeEdit: (params) => renderRecipeForm(params.id),
+  composition: () => renderCompositionEditor(),
   import: () => renderImportScreen(),
   notFound: () => [el("h1", "", "Маршрут не найден"), el("p", "muted", "Проверьте адрес в строке.")],
 };
