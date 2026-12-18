@@ -112,6 +112,90 @@ export function renderCompositionEditor() {
     ]);
   }
 
+  /** FT-116: swap a selected ingredient in place. Quantity stays; the unit follows
+   * the new ingredient when the old unit is not allowed (§2). The old ingredient
+   * leaves the selection. @param {string} sourceId @param {string} targetId */
+  function replaceIngredient(sourceId, targetId) {
+    const state = selection.get(sourceId);
+    const target = getIngredient(targetId);
+    if (!state || !target || sourceId === targetId) return;
+    selection.delete(sourceId);
+    const allowed = allowedUnitsFor(target.unitMode);
+    const unit = allowed.includes(state.unit) ? state.unit : allowed[0] ?? "";
+    selection.set(targetId, { quantity: state.quantity, unit });
+    persist();
+    refreshList();
+    renderSelected();
+  }
+
+  /** FT-116: confirm before the replace flow. «Нет» only closes the modal.
+   * @param {string} sourceId */
+  function confirmReplaceSelected(sourceId) {
+    openConfirmModal("Заменить ингредиент на другой?", [
+      { label: "Да", onClick: () => openReplaceOverlay(sourceId) },
+      { label: "Нет" },
+    ]);
+  }
+
+  /** FT-116: fullscreen picker overlay — search, sorted catalog list, add button.
+   * An arrow click replaces the source ingredient; closing changes nothing.
+   * @param {string} sourceId id of the ingredient being replaced */
+  function openReplaceOverlay(sourceId) {
+    const overlay = el("div", "confirm-modal");
+    const content = el("div", "confirm-modal-content");
+    const close = () => {
+      overlay.remove();
+      document.removeEventListener("keydown", onKey);
+    };
+    const onKey = (event) => { if (event.key === "Escape") close(); };
+
+    // One picker row: name, kcal caption, stacked-arrow replace button.
+    function replaceRow(ing) {
+      const swapBtn = el("button", "icon-btn", el("span", "replace-glyph", el("span", "", "->"), el("span", "", "<-")));
+      swapBtn.title = "Заменить на этот ингредиент";
+      swapBtn.addEventListener("click", () => { replaceIngredient(sourceId, ing.id); close(); });
+      return el(
+        "div",
+        "picker-row recipe-row",
+        el("div", "recipe-row-info", el("span", "recipe-name", ing.name), el("span", "muted", kcalText(ing))),
+        el("div", "picker-actions", swapBtn),
+      );
+    }
+
+    const search = el("input", "list-filter");
+    search.type = "search";
+    search.placeholder = "Поиск ингредиента…";
+    const listNode = el("div", "picker-list");
+    const renderRows = () => {
+      const query = search.value.trim().toLowerCase();
+      const visible = sortedCatalog().filter((ing) => ing.name.toLowerCase().includes(query));
+      if (visible.length === 0) return render(listNode, el("p", "muted", "Ничего не найдено"));
+      render(listNode, ...visible.map(replaceRow));
+    };
+    search.addEventListener("input", renderRows);
+
+    // FT-116: a newly added ingredient appears in the overlay list.
+    const addBtn = el("button", "", "Добавить ингредиент");
+    addBtn.addEventListener("click", () => openIngredientAddModal(() => renderRows()));
+
+    const cancelBtn = el("button", "btn-secondary", "Отмена");
+    cancelBtn.addEventListener("click", close);
+
+    content.append(
+      el("h2", "", "Заменить ингредиент"),
+      search,
+      addBtn,
+      listNode,
+      el("div", "confirm-actions", cancelBtn),
+    );
+    overlay.appendChild(content);
+    // Backdrop click closes the window without any change (modal pattern).
+    overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
+    document.body.appendChild(overlay);
+    document.addEventListener("keydown", onKey);
+    renderRows();
+  }
+
   // Search bar (display-only filter, catalog pattern).
   const searchInput = el("input", "list-filter");
   searchInput.type = "search";
@@ -176,7 +260,11 @@ export function renderCompositionEditor() {
     const removeBtn = el("button", "icon-btn", "−");
     removeBtn.title = "Убрать из состава";
     removeBtn.addEventListener("click", () => confirmRemoveSelected(ing.id));
-    return el("div", "item-row", el("span", "item-name recipe-name", ing.name), qty, unitSelect, removeBtn);
+    // FT-116: replace button — the stacked-arrow glyph swaps the ingredient.
+    const replaceBtn = el("button", "icon-btn", el("span", "replace-glyph", el("span", "", "->"), el("span", "", "<-")));
+    replaceBtn.title = "Заменить ингредиент";
+    replaceBtn.addEventListener("click", () => confirmReplaceSelected(ing.id));
+    return el("div", "item-row", el("span", "item-name recipe-name", ing.name), qty, unitSelect, removeBtn, replaceBtn);
   }
 
   /** Re-render the selected-items block in catalog name order. */

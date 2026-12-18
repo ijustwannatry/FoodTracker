@@ -129,6 +129,8 @@ a { color: var(--color-primary); }
 /* FT-54: one icon button class — identical size for the picker toggle and eye */
 .icon-btn { flex-shrink: 0; width: 36px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border-color: var(--border); }
 .picker-toggle { color: var(--color-primary); }
+/* FT-116: stacked-arrow glyph — two lines ("->" above "<-") in one icon button */
+.replace-glyph { display: flex; flex-direction: column; line-height: 1.1; font-size: 11px; }
 .picker-added { background: var(--primary-tint); border-color: var(--primary-tint-border); }
 /* FT-39: "+"/"−" toggle and eye icon grouped at the right edge of a picker row */
 .picker-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
