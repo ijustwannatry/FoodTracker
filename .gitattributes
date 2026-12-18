@@ -1,0 +1,3 @@
+# Line-ending convention (FT-102): text files use LF in repo and working tree.
+# Binary files are detected automatically and left untouched.
+* text=auto eol=lf
