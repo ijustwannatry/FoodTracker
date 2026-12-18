@@ -93,7 +93,7 @@ const IMPORT_METHODS = [
 function instructionNodes() {
   return IMPORT_METHODS.flatMap((method) => [
     el("h2", "", method.title),
-    el("ol", "import-steps", method.steps.map((step) => el("li", "", step)))
+    el("ol", "import-steps", ...method.steps.map((step) => el("li", "", step)))
   ]);
 }
 
