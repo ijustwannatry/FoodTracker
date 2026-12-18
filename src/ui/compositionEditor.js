@@ -102,6 +102,16 @@ export function renderCompositionEditor() {
     ]);
   }
 
+  /** FT-115: remove button on a selected row. Confirmation always shows, even
+   * when the quantity is empty. «Удалить» runs the same drop path as "−".
+   * @param {string} id */
+  function confirmRemoveSelected(id) {
+    openConfirmModal("Удалить ингредиент из состава?", [
+      { label: "Удалить", className: "btn-danger", onClick: () => { selection.delete(id); persist(); refreshList(); renderSelected(); } },
+      { label: "Отмена" },
+    ]);
+  }
+
   // Search bar (display-only filter, catalog pattern).
   const searchInput = el("input", "list-filter");
   searchInput.type = "search";
@@ -139,7 +149,7 @@ export function renderCompositionEditor() {
   const selectedNode = el("div", "items-table");
   const emptyHint = el("p", "muted item-empty", "Позиций пока нет — выберите ингредиенты в списке выше.");
 
-  /** One selected row: name, quantity input, unit select (same controls as the form rows). */
+  /** One selected row: name, quantity input, unit select, remove button (FT-115). */
   function selectedRow(ing) {
     const state = selection.get(ing.id);
     const qty = el("input", "item-qty");
@@ -162,7 +172,11 @@ export function renderCompositionEditor() {
     unitSelect.value = state.unit;
     unitSelect.addEventListener("change", () => { state.unit = unitSelect.value; persist(); });
     syncQtyHighlight();
-    return el("div", "item-row", el("span", "item-name recipe-name", ing.name), qty, unitSelect);
+    // FT-115: shared icon-btn size (§2); removal always confirms first.
+    const removeBtn = el("button", "icon-btn", "−");
+    removeBtn.title = "Убрать из состава";
+    removeBtn.addEventListener("click", () => confirmRemoveSelected(ing.id));
+    return el("div", "item-row", el("span", "item-name recipe-name", ing.name), qty, unitSelect, removeBtn);
   }
 
   /** Re-render the selected-items block in catalog name order. */
