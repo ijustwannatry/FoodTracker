@@ -5,10 +5,10 @@
 import { el, render } from "./dom.js";
 import { allowedUnitsFor } from "../domain/units.js";
 import { isValidQuantity } from "../domain/validation.js";
-import { listIngredients, getIngredient, addIngredient } from "../data/ingredientRepo.js";
+import { listIngredients, getIngredient } from "../data/ingredientRepo.js";
 import { catalogEntryHash } from "./router.js";
 import { loadDraft, draftKey, UNIT_LABELS } from "./recipeForm.js";
-import { createIngredientForm } from "./ingredientCatalog.js";
+import { openIngredientAddModal } from "./ingredientAddModal.js";
 import { openConfirmModal } from "./warningModal.js";
 
 /** Recipe id of the draft the editor edits, parsed from the entry-point hash.
@@ -78,12 +78,13 @@ export function renderCompositionEditor() {
     sessionStorage.setItem(draftKey(recipeId), JSON.stringify(next));
   }
 
-  /** Add an ingredient to the selection, then refresh the views. @param {string} id */
-  function selectIngredient(id) {
+  /** Add an ingredient to the selection, then refresh the views.
+   * @param {string} id @param {string} [defaultQuantity] initial quantity text (FT-110: "1" for add-and-select) */
+  function selectIngredient(id, defaultQuantity = "") {
     const ing = getIngredient(id);
     if (!ing || selection.has(id)) return;
     const allowed = allowedUnitsFor(ing.unitMode);
-    selection.set(id, { quantity: "", unit: allowed[0] ?? "" });
+    selection.set(id, { quantity: defaultQuantity, unit: allowed[0] ?? "" });
     persist();
     refreshList();
     renderSelected();
@@ -115,12 +116,14 @@ export function renderCompositionEditor() {
     const eye = el("button", "icon-btn eye-btn", "👁");
     eye.title = "Открыть карточку ингредиента";
     eye.addEventListener("click", () => navigate(`#/ingredient/${ing.id}`));
-    return el(
+    const row = el(
       "div",
       added ? "picker-row recipe-row picker-added" : "picker-row recipe-row",
       el("div", "recipe-row-info", el("span", "recipe-name", ing.name), el("span", "muted", kcalText(ing))),
       el("div", "picker-actions", toggle, eye),
     );
+    row.dataset.ingId = ing.id; // FT-110: focus target after a modal add
+    return row;
   }
 
   /** Re-render the visible list rows with current "+"/"−" states. */
@@ -169,35 +172,26 @@ export function renderCompositionEditor() {
     render(selectedNode, ...selected.map(selectedRow));
   }
 
-  // «Добавить ингредиент» button; FT-110 replaces the inline form with a modal.
+  // FT-110: the add form lives in a modal window (ingredientAddModal.js).
   const addBtn = el("button", "", "Добавить ингредиент");
-  const addWrap = el("div", "picker-add");
-  addWrap.style.display = "none";
-  let formBuilt = false;
+  addBtn.addEventListener("click", () => openIngredientAddModal(handleAdded));
 
-  /** Tear down and hide the inline add form so the next open starts empty (FT-39 pattern). */
-  function resetInlineForm() {
-    addWrap.replaceChildren();
-    formBuilt = false;
-    addWrap.style.display = "none";
+  /** Scroll the ingredient row into view and focus its toggle button (FT-110). @param {string} id */
+  function focusRow(id) {
+    const row = listNode.querySelector(`[data-ing-id="${id}"]`);
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    const toggle = row.querySelector("button");
+    if (toggle) toggle.focus();
   }
 
-  addBtn.addEventListener("click", () => {
-    if (!formBuilt) {
-      addWrap.append(createIngredientForm({}, (data) => {
-        try {
-          const created = addIngredient(data);
-          selectIngredient(created.id);
-          resetInlineForm();
-        } catch (error) {
-          return error.message; // FT-40: duplicate name stays in the open form
-        }
-      }, "Добавить и выбрать"));
-      formBuilt = true;
-    }
-    addWrap.style.display = addWrap.style.display === "none" ? "" : "none";
-    if (addWrap.style.display !== "none") addWrap.scrollIntoView({ block: "nearest" }); // FT-79 pattern
-  });
+  /** Modal add result: show the new ingredient in the sorted list and focus it;
+   * select it with quantity 1 when asked (FT-110). @param {object} created @param {boolean} select */
+  function handleAdded(created, select) {
+    if (select) selectIngredient(created.id, "1");
+    else refreshList();
+    focusRow(created.id);
+  }
 
   refreshList();
   renderSelected();
@@ -212,7 +206,6 @@ export function renderCompositionEditor() {
     el("div", "screen-actions", backBtn),
     searchInput,
     addBtn,
-    addWrap,
     listNode,
     infoPlate,
     selectedNode,

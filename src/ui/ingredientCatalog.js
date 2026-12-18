@@ -59,9 +59,10 @@ function field(caption, input) {
  * @param {{name?: string, unitMode?: "perPiece"|"per100g", kcalPerPiece?: number|null, kcalPer100g?: number|null, nutrients?: object|null}} initial values; {} for add mode
  * @param {(data: {name: string, unitMode: "perPiece"|"per100g", kcalPerPiece: number|null, kcalPer100g: number|null, nutrients: object|null}) => (string|undefined)} onSubmit called with parsed validated data; returning a string shows it as the inline form error
  * @param {string} [submitLabel] submit button text (default «Сохранить»)
+ * @param {{label: string, className?: string, onClick: (data: object) => (string|undefined)}[]} [extraActions] FT-110: extra buttons after the submit button; each onClick receives the validated data and may return a string error
  * @returns {HTMLElement} the form node
  */
-export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Сохранить") {
+export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Сохранить", extraActions = []) {
   const unitMode = initial.unitMode === "perPiece" ? "perPiece" : "per100g";
   const kcalInitial = unitMode === "perPiece" ? (initial.kcalPerPiece ?? "") : (initial.kcalPer100g ?? "");
 
@@ -106,31 +107,52 @@ export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Со
     submitBtn,
   );
 
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+  /** Validate the fields and build the data object. @returns {{error?: string, data?: object}} */
+  const collect = () => {
     const name = nameInput.value.trim();
-    if (name === "") return showFormError(errorEl, "Укажите название ингредиента.");
+    if (name === "") return { error: "Укажите название ингредиента." };
 
     const activeMode = pieceRadio.checked ? "perPiece" : "per100g";
     const kcal = parseKcal(kcalInput.value);
-    if (kcal !== null && !isValidKcal(kcal)) return showFormError(errorEl, "Калорийность: число >= 0 (ноль допустим).");
+    if (kcal !== null && !isValidKcal(kcal)) return { error: "Калорийность: число >= 0 (ноль допустим)." };
 
     const nutrients = {};
     for (const [key] of NUTRIENT_FIELDS) {
       const value = parseNutrient(nutrientInputs[key].value);
-      if (Number.isNaN(value)) return showFormError(errorEl, "Белки/жиры/углеводы: числа >= 0 или пустые поля.");
+      if (Number.isNaN(value)) return { error: "Белки/жиры/углеводы: числа >= 0 или пустые поля." };
       nutrients[key] = value;
     }
 
-    const message = onSubmit({
-      name,
-      unitMode: activeMode,
-      kcalPerPiece: activeMode === "perPiece" ? kcal : null,
-      kcalPer100g: activeMode === "per100g" ? kcal : null,
-      nutrients: Object.values(nutrients).every((v) => v === null) ? null : nutrients,
-    });
+    return {
+      data: {
+        name,
+        unitMode: activeMode,
+        kcalPerPiece: activeMode === "perPiece" ? kcal : null,
+        kcalPer100g: activeMode === "per100g" ? kcal : null,
+        nutrients: Object.values(nutrients).every((v) => v === null) ? null : nutrients,
+      },
+    };
+  };
+
+  /** Validate, then run the handler; a returned string shows as the inline error (FT-40). @param {(data: object) => (string|undefined)} handler */
+  const run = (handler) => {
+    const result = collect();
+    if (result.error) return showFormError(errorEl, result.error);
+    const message = handler(result.data);
     if (typeof message === "string") showFormError(errorEl, message); // FT-40: repo rejection shown inline
+  };
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    run(onSubmit);
   });
+  // FT-110: extra action buttons share the same validation path as the submit button.
+  for (const action of extraActions) {
+    const btn = el("button", action.className ?? "", action.label);
+    btn.type = "button";
+    btn.addEventListener("click", () => run(action.onClick));
+    form.appendChild(btn);
+  }
 
   return form;
 }
