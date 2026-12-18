@@ -203,7 +203,10 @@ function collapsibleAddForm(onSubmit) {
   let built = false;
   toggle.addEventListener("click", () => {
     if (!built) {
-      wrap.append(createIngredientForm({}, onSubmit, "Добавить"));
+      // FT-118: «Отмена» collapses the form — the same action as the toggle.
+      // validate: false (FT-114 path): no collect(), no error on empty fields.
+      const cancel = { label: "Отмена", className: "btn-secondary", validate: false, onClick: () => { wrap.style.display = "none"; } };
+      wrap.append(createIngredientForm({}, onSubmit, "Добавить", [cancel]));
       built = true;
     }
     wrap.style.display = wrap.style.display === "none" ? "" : "none";
