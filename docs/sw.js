@@ -4,7 +4,7 @@
 // The build hash is injected by vite.config.js at build time; every deploy
 // with changed assets gets a new cache name, and activate below deletes all
 // caches with a different name.
-const CACHE_NAME = "foodtracker-205e2335";
+const CACHE_NAME = "foodtracker-325de240";
 const INDEX_URL = new URL("index.html", self.location.href);
 
 self.addEventListener("install", (event) => {
