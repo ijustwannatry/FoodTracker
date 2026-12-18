@@ -59,7 +59,7 @@ function field(caption, input) {
  * @param {{name?: string, unitMode?: "perPiece"|"per100g", kcalPerPiece?: number|null, kcalPer100g?: number|null, nutrients?: object|null}} initial values; {} for add mode
  * @param {(data: {name: string, unitMode: "perPiece"|"per100g", kcalPerPiece: number|null, kcalPer100g: number|null, nutrients: object|null}) => (string|undefined)} onSubmit called with parsed validated data; returning a string shows it as the inline form error
  * @param {string} [submitLabel] submit button text (default «Сохранить»)
- * @param {{label: string, className?: string, onClick: (data: object) => (string|undefined)}[]} [extraActions] FT-110: extra buttons after the submit button; each onClick receives the validated data and may return a string error
+ * @param {{label: string, className?: string, validate?: boolean, onClick: (data: object) => (string|undefined)}[]} [extraActions] FT-110: extra buttons after the submit button; each onClick receives the validated data and may return a string error. FT-114: validate: false skips collect() (e.g. «Отмена»)
  * @returns {HTMLElement} the form node
  */
 export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Сохранить", extraActions = []) {
@@ -147,10 +147,14 @@ export function createIngredientForm(initial = {}, onSubmit, submitLabel = "Со
     run(onSubmit);
   });
   // FT-110: extra action buttons share the same validation path as the submit button.
+  // FT-114: validate: false skips collect(), so «Отмена» closes without an error.
   for (const action of extraActions) {
     const btn = el("button", action.className ?? "", action.label);
     btn.type = "button";
-    btn.addEventListener("click", () => run(action.onClick));
+    btn.addEventListener("click", () => {
+      if (action.validate === false) action.onClick();
+      else run(action.onClick);
+    });
     form.appendChild(btn);
   }
 

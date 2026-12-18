@@ -92,7 +92,7 @@ export function openIngredientAddModal(onAdded) {
 
   const form = createIngredientForm({}, (data) => tryAdd(data, false), "Добавить", [
     { label: "Добавить и выбрать", onClick: (data) => tryAdd(data, true) },
-    { label: "Отмена", className: "btn-secondary", onClick: () => close() },
+    { label: "Отмена", className: "btn-secondary", validate: false, onClick: () => close() }, // FT-114: close without validation
   ]);
   content.append(form);
   modal.appendChild(content);
