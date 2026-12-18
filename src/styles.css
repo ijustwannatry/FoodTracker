@@ -132,7 +132,9 @@ a { color: var(--color-primary); }
 
 /* FT-27: picker toggle button and added-row highlight */
 /* FT-54: one icon button class — identical size for the picker toggle and eye */
-.icon-btn { flex-shrink: 0; width: 36px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border-color: var(--border); }
+/* FT-124: the global button rule sets color: var(--surface); icon buttons
+   need an explicit text color or «−» and the swap glyph stay invisible */
+.icon-btn { flex-shrink: 0; width: 36px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border-color: var(--border); color: var(--color-text); }
 .picker-toggle { color: var(--color-primary); }
 /* FT-116: stacked-arrow glyph — two lines ("->" above "<-") in one icon button */
 .replace-glyph { display: flex; flex-direction: column; line-height: 1.1; font-size: 11px; }
