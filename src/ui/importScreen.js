@@ -67,8 +67,35 @@ export function recipePlural(n) {
   return "ов";
 }
 
-/** Verbatim import instruction (FT-34): must match PLAN.md word for word. */
-const IMPORT_INSTRUCTION = `Как получить JSON из нейросети: Скопируйте промпт ниже нажав кнопку "Копировать промпт", вставьте в любую нейросеть и запишите свой рецепт. Скопируйте ответ нейросети и вставьте в окно ввода под кнопкой "Копировать промпт" и Нажмите кнопку "Разобрать". Другой способ - сканируйте/загрузите QR-код рецепта`;
+/** Import instruction (FT-121): two methods, each a numbered list of steps. */
+const IMPORT_METHODS = [
+  {
+    title: "Через нейросеть",
+    steps: [
+      "Нажмите «Копировать промпт».",
+      "Вставьте промпт в любой чат с нейросетью.",
+      "Опишите рецепт своими словами.",
+      "Скопируйте ответ нейросети — это JSON.",
+      "Вставьте JSON в поле «Введите JSON».",
+      "Нажмите «Разобрать»."
+    ]
+  },
+  {
+    title: "Через QR-код",
+    steps: [
+      "Отсканируйте QR-код рецепта: нажмите «Сканировать QR».",
+      "Или загрузите скриншот или фото кода: нажмите «Загрузить фото QR»."
+    ]
+  }
+];
+
+/** FT-121: render the instruction as two numbered lists with method titles. @returns {HTMLElement[]} */
+function instructionNodes() {
+  return IMPORT_METHODS.flatMap((method) => [
+    el("h2", "", method.title),
+    el("ol", "import-steps", method.steps.map((step) => el("li", "", step)))
+  ]);
+}
 
 /** Render the import screen. @returns {Node[]} nodes for #app */
 export function renderImportScreen() {
@@ -254,7 +281,7 @@ export function renderImportScreen() {
   return [
     el("h1", "", "Импорт из JSON"),
     el("div", "screen-actions", backBtn),
-    el("div", "import-block", el("p", "muted", IMPORT_INSTRUCTION)),
+    el("div", "import-block", ...instructionNodes()),
     el("div", "import-block",
       el("h2", "", "Текст JSON"),
       copyBtn,

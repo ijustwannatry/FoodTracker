@@ -186,6 +186,9 @@ a { color: var(--color-primary); }
 .import-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
 .import-block h2 { margin: 0 0 10px; font-size: 1.1rem; }
 .import-block p { margin: 0; }
+/* FT-121: numbered instruction lists inside the import block */
+.import-block ol { margin: 0 0 12px; padding-left: 24px; }
+.import-block ol:last-child { margin-bottom: 0; }
 .import-block .form-actions { margin-top: 12px; }
 .import-label { display: block; font-weight: 600; margin-bottom: 6px; }
 .import-textarea { display: block; width: 100%; }
