@@ -11,7 +11,7 @@ import { openShareModal } from "./shareModal.js";
 import { openConfirmModal } from "./warningModal.js";
 import { serializeRecipeShare } from "../share/shareFormat.js";
 
-const UNIT_LABELS = { g: "г", ml: "мл", pc: "шт" };
+const UNIT_LABELS = { g: "г", ml: "мл", pc: "шт", tsp: "ч.л.", tbsp: "ст.л.", cup: "стакан" };
 
 /** Nutrient key → Russian label, same labels as the ingredient screens. */
 const NUTRIENT_LABELS = [

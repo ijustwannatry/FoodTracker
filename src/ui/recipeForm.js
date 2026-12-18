@@ -11,8 +11,8 @@ import { ceilUp, kcalPer100g, kcalPerServing, nutrientsPer100g, nutrientsPerServ
 import { createIngredientPicker } from "./ingredientPicker.js";
 import { setRecipeDraftSaver, clearRecipeDraftSaver } from "./router.js";
 
-/** Display labels for unit codes (UI only; domain uses g/ml/pc). */
-const UNIT_LABELS = Object.freeze({ pc: "шт", g: "г", ml: "мл" });
+/** Display labels for unit codes (UI only; domain uses g/ml/pc/tsp/tbsp/cup). */
+const UNIT_LABELS = Object.freeze({ pc: "шт", g: "г", ml: "мл", tsp: "ч.л.", tbsp: "ст.л.", cup: "стакан" });
 
 /** Label for a unit code. @param {string} unit */
 function unitLabel(unit) {
@@ -31,7 +31,7 @@ function nutrientText(nut) {
   return PREVIEW_NUTRIENT_LABELS.map(([key, label]) => `${label} ${roundToTenth(nut[key]) ?? 0} г`).join(" · ");
 }
 
-/** Option element carrying the unit code as its value. @param {"g"|"ml"|"pc"} unit */
+/** Option element carrying the unit code as its value. @param {string} unit */
 function unitOption(unit) {
   const opt = document.createElement("option");
   opt.value = unit;
@@ -56,6 +56,7 @@ function createItemRow(ing, onRemove, preset = null) {
   qty.type = "number";
   qty.min = "0";
   qty.step = "any";
+  qty.inputMode = "decimal"; // FT-105: mobile keyboard offers a decimal point
   // FT-61: an empty or invalid quantity is visually distinct from a valid one.
   const syncQtyHighlight = () => {
     const raw = qty.value.trim();
@@ -371,6 +372,7 @@ export function renderRecipeForm(recipeId) {
   portionsInput.type = "number";
   portionsInput.min = "0";
   portionsInput.step = "any";
+  portionsInput.inputMode = "decimal"; // FT-105: mobile keyboard offers a decimal point
   portionsInput.placeholder = "Порции (необязательно)";
   const initPortions = draft ? draft.portions : (existing ? existing.portions : null); // FT-38
   if (initPortions != null) portionsInput.value = String(initPortions);
@@ -379,6 +381,7 @@ export function renderRecipeForm(recipeId) {
   weightInput.type = "number";
   weightInput.min = "0";
   weightInput.step = "any";
+  weightInput.inputMode = "decimal"; // FT-105: mobile keyboard offers a decimal point
   weightInput.placeholder = "Вес готового блюда, г (необязательно)";
   const initWeight = draft ? draft.cookedWeightG : (existing ? existing.cookedWeightG : null); // FT-38
   if (initWeight != null) weightInput.value = String(initWeight);
@@ -472,6 +475,8 @@ export function renderRecipeForm(recipeId) {
       el("label", "form-field", "Название", nameInput),
       el("div", "form-field recipe-photo-row", el("span", "", "Фото"), fileInput, photoContent),
       itemsTable,
+      // FT-105: display-only caption — how the volume units convert.
+      el("p", "muted", "ч.л. = 5 мл · ст.л. = 15 мл · стакан = 200 мл"),
       previewBlock,
       // FT-43: every picker mutation recalculates the live preview.
       createIngredientPicker({
