@@ -59,6 +59,21 @@ function scaledSize(width, height, maxSide) {
   return [Math.round(width * scale), Math.round(height * scale)];
 }
 
+/** FT-119: map a getUserMedia failure name to a specific Russian message. @param {{name?: string}|null|undefined} error @returns {string} */
+function cameraErrorMessage(error) {
+  switch (error && error.name) {
+    case "NotAllowedError":
+    case "SecurityError":
+      return "Доступ к камере запрещён. Разрешите доступ к камере для сайта (в настройках браузера) и нажмите «Повторить».";
+    case "NotFoundError":
+      return "Камера не найдена.";
+    case "NotReadableError":
+      return "Камера занята другим приложением.";
+    default:
+      return "Не удалось включить камеру (нет доступа или нет камеры).";
+  }
+}
+
 /** Build the overlay shell: title, body slot, status line and close button. */
 function createOverlay(title) {
   const body = el("div");
@@ -134,10 +149,51 @@ export function openCameraScanner(onText) {
 
   const getUserMedia = navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
   if (!getUserMedia) { status.textContent = "Камера недоступна: нужен HTTPS или localhost."; return; }
-  status.textContent = "Запрашиваем доступ к камере…";
-  getUserMedia({ video: { facingMode: "environment" } })
-    .then(startVideo)
-    .catch(() => { status.textContent = "Не удалось включить камеру (нет доступа или нет камеры)."; });
+
+  // FT-119: «Повторить» re-runs getUserMedia from a user gesture, so the browser prompt can appear again.
+  const retryBtn = el("button", "btn-secondary", "Повторить");
+  retryBtn.style.display = "none";
+  retryBtn.addEventListener("click", () => requestCamera());
+  overlay.insertBefore(retryBtn, closeBtn);
+
+  /** Request camera access, then start the video. */
+  function requestCamera() {
+    status.textContent = "Запрашиваем доступ к камере…";
+    retryBtn.style.display = "none";
+    getUserMedia({ video: { facingMode: "environment" } })
+      .then(startVideo)
+      .catch((error) => {
+        // FT-119: some cameras reject the facingMode constraint — retry once without it.
+        if (error && (error.name === "OverconstrainedError" || error instanceof TypeError)) {
+          getUserMedia({ video: true }).then(startVideo).catch(showCameraError);
+          return;
+        }
+        showCameraError(error);
+      });
+  }
+
+  /** Show the specific error message and the retry button. @param {{name?: string}|null|undefined} error */
+  function showCameraError(error) {
+    status.textContent = cameraErrorMessage(error);
+    retryBtn.style.display = "";
+  }
+
+  /** Query the camera permission state; null when the API is unavailable or rejects. @returns {Promise<string|null>} */
+  function queryCameraPermission() {
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        return navigator.permissions.query({ name: "camera" }).then((permission) => permission.state).catch(() => null);
+      }
+    } catch { /* the API is not in every browser */ }
+    return Promise.resolve(null);
+  }
+
+  // FT-119: a denied permission state shows the guidance text and the retry
+  // button without waiting for a prompt that never comes.
+  queryCameraPermission().then((state) => {
+    if (state === "denied") showCameraError({ name: "NotAllowedError" });
+    else requestCamera();
+  });
 }
 
 /** Decode an uploaded image file via canvas; calls `onResult(text | null)` when done. */
